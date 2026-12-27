@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Kartquiz – test 1</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#e8eef3;color:#1d2433;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45}
+  main{max-width:560px;margin:0 auto;padding:16px}
+  h1{font-size:1.45rem;margin:4px 0} h2{font-size:1.1rem;margin:0 0 8px}
+  p{margin:8px 0}
+  .liten{font-size:.88rem;color:#5f6b7a}
+  section{background:#fff;border-radius:14px;padding:16px;margin:14px 0}
+  .status{font-weight:600;overflow-wrap:anywhere}
+  .ok{color:#1f7a32} .fel{color:#c5221f}
+  button,.lank{display:block;width:100%;background:#1f3864;color:#fff;border:0;border-radius:10px;padding:13px;font:inherit;text-align:center;text-decoration:none;cursor:pointer;margin-top:10px}
+  button.sekundar,.lank{background:#e9edf5;color:#1f3864}
+  button:disabled{opacity:.5}
+  table{width:100%;border-collapse:collapse;margin-top:10px}
+  th,td{text-align:left;padding:6px 4px;border-bottom:1px solid #eef0f4}
+  td.tal,th.tal{text-align:right}
+</style>
+</head>
+<body>
+<main>
+  <h1>🗺️ Kartquiz – test 1</h1>
+  <p class="liten">Testar om sidan kan läsa kalkylarket i en vanlig flik. Ingenting sparas.</p>
+
+  <section>
+    <h2>1. Hämta platserna</h2>
+    <div id="hamtaStatus" class="status" role="status"></div>
+    <div id="tabell"></div>
+    <button id="hamtaKnapp" class="sekundar">Hämta igen</button>
+  </section>
+
+  <section>
+    <h2>2. Skicka till kalkylarket</h2>
+    <p>Skickar det påhittade namnet ”Åsa Öberg-Test” och kontrollerar att det kommer fram. Namnet sparas inte.</p>
+    <div id="skickaStatus" class="status" role="status"></div>
+    <button id="skickaKnapp">Testa att skicka</button>
+  </section>
+
+  <section>
+    <h2>3. Jämför med den nuvarande webbappen</h2>
+    <p>Öppna den i samma webbläsare. Visar den fortfarande felet medan steg 1 och 2 fungerar, har vi löst problemet.</p>
+    <a class="lank" id="gamla" target="_blank" rel="noopener">Öppna nuvarande Kartquiz</a>
+  </section>
+
+  <section>
+    <h2>Resultat att klistra in i chatten</h2>
+    <div id="rapport" class="liten" style="white-space:pre-line;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all"></div>
+    <button id="kopiera" class="sekundar">Kopiera resultatet</button>
+  </section>
+</main>
+
+<script>
+const WEBBAPP = 'https://script.google.com/macros/s/AKfycbwMq4VVg0m9vrVPUAfLOZ0ZO-mPK4N3FIEF6-QdSOf4bOtS7dgwPbhwM8bhokgP5Dth/exec';
+const TESTNAMN = 'Åsa Öberg-Test';
+const MAXTID = 60000; // millisekunder
+const el = id => document.getElementById(id);
+const resultat = { hamta: 'inte klart', skicka: 'inte testat' };
+
+/** Anropar webbappen utan att skicka med någon Google-inloggning (credentials: 'omit') */
+async function server(fn, ...args) {
+  const stopp = new AbortController();
+  const klocka = setTimeout(() => stopp.abort(), MAXTID);
+  let text;
+  try {
+    const svar = await fetch(WEBBAPP, {
+      method: 'POST',
+      credentials: 'omit',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ fn, args }),
+      signal: stopp.signal
+    });
+    text = await svar.text();
+  } catch (e) {
+    if (e.name === 'AbortError') throw new Error('Inget svar inom ' + MAXTID / 1000 + ' sekunder.');
+    throw new Error('Webbappen gick inte att nå (' + e.message + '). Kontrollera nätet och att en ny version är implementerad med åtkomst Alla.');
+  } finally { clearTimeout(klocka); }
+  let d;
+  try { d = JSON.parse(text); }
+  catch (e) { throw new Error('Google svarade med en webbsida i stället för data. Kontrollera att en ny version är implementerad med åtkomst Alla.'); }
+  if (!d.ok) throw new Error('Skriptet svarade: ' + d.fel);
+  return { data: d.data, kb: Math.round(text.length / 1024) };
+}
+
+const sekunder = t0 => ((performance.now() - t0) / 1000).toFixed(1).replace('.', ',') + ' s';
+function status(id, text, klass) { el(id).textContent = text; el(id).className = 'status ' + (klass || ''); }
+function rapport() {
+  el('rapport').textContent = 'Kartquiz test 1\nHämta: ' + resultat.hamta + '\nSkicka: ' + resultat.skicka + '\nWebbläsare: ' + navigator.userAgent;
+}
+
+async function hamta() {
+  const knapp = el('hamtaKnapp'), t0 = performance.now();
+  knapp.disabled = true; el('tabell').textContent = '';
+  resultat.hamta = 'pågår'; rapport();
+  status('hamtaStatus', 'Hämtar…');
+  try {
+    const r = await server('hamtaPlatser'), platser = r.data.platser, tid = sekunder(t0);
+    if (!platser.length) throw new Error('Kontakten fungerar, men inga platser hittades i fliken Platser.');
+    resultat.hamta = `OK, ${platser.length} platser, ${r.kb} kB, ${tid}`;
+    status('hamtaStatus', `✅ Fungerar! ${platser.length} platser hämtades på ${tid}.`, 'ok');
+    ritaTabell(platser);
+  } catch (e) {
+    resultat.hamta = 'FEL efter ' + sekunder(t0) + ': ' + e.message;
+    status('hamtaStatus', '❌ ' + e.message, 'fel');
+  }
+  knapp.disabled = false; rapport();
+}
+
+function ritaTabell(platser) {
+  const stader = new Map();
+  platser.forEach(p => {
+    const s = stader.get(p.stad) || { antal: 0, form: 0 };
+    s.antal++; if (p.geo) s.form++;
+    stader.set(p.stad, s);
+  });
+  const tabell = document.createElement('table');
+  const rad = (celler, typ) => {
+    const tr = tabell.insertRow();
+    celler.forEach((c, i) => { const x = document.createElement(typ); x.textContent = c; if (i) x.className = 'tal'; tr.appendChild(x); });
+  };
+  rad(['Stad', 'Platser', 'Med kartform'], 'th');
+  [...stader.keys()].sort((a, b) => a.localeCompare(b, 'sv')).forEach(s => rad([s, stader.get(s).antal, stader.get(s).form], 'td'));
+  el('tabell').replaceChildren(tabell);
+}
+
+async function skicka() {
+  const knapp = el('skickaKnapp'), t0 = performance.now();
+  knapp.disabled = true;
+  resultat.skicka = 'pågår'; rapport();
+  status('skickaStatus', 'Skickar…');
+  try {
+    const r = await server('testaSkicka', TESTNAMN), tid = sekunder(t0);
+    if (r.data.mottaget !== TESTNAMN) throw new Error('Texten förändrades på vägen: ' + r.data.mottaget);
+    resultat.skicka = 'OK, ' + tid;
+    status('skickaStatus', `✅ Fungerar! Namnet kom fram rätt på ${tid}.`, 'ok');
+  } catch (e) {
+    resultat.skicka = 'FEL efter ' + sekunder(t0) + ': ' + e.message;
+    status('skickaStatus', '❌ ' + e.message, 'fel');
+  }
+  knapp.disabled = false; rapport();
+}
+
+el('gamla').href = WEBBAPP;
+el('hamtaKnapp').onclick = hamta;
+el('skickaKnapp').onclick = skicka;
+el('kopiera').onclick = async () => {
+  try { await navigator.clipboard.writeText(el('rapport').textContent); el('kopiera').textContent = 'Kopierat ✔'; }
+  catch (e) { el('kopiera').textContent = 'Markera texten ovanför och kopiera'; }
+  setTimeout(() => { el('kopiera').textContent = 'Kopiera resultatet'; }, 2500);
+};
+hamta();
+</script>
+</body>
+</html>
