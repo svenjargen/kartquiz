@@ -2,159 +2,2206 @@
 <html lang="sv">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="robots" content="noindex">
-<title>Kartquiz – test 1</title>
+<title>Kartquiz</title>
+<!--
+  KARTQUIZ v17 – träningssidan och elevtävlingarna på GitHub Pages.
+  Platserna, gatunätet och elevtävlingarna finns i ett kalkylark och hämtas via filen Api.gs i Apps Script.
+  Inga namn eller resultat sparas i den här filen eller på GitHub.
+  Kartbiblioteken laddas av skriptet (laddaLeaflet, laddaMaplibre), med reservadress om en tjänst inte svarar.
+-->
 <style>
   *{box-sizing:border-box}
-  body{margin:0;background:#e8eef3;color:#1d2433;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45}
-  main{max-width:560px;margin:0 auto;padding:16px}
-  h1{font-size:1.45rem;margin:4px 0} h2{font-size:1.1rem;margin:0 0 8px}
-  p{margin:8px 0}
-  .liten{font-size:.88rem;color:#5f6b7a}
-  section{background:#fff;border-radius:14px;padding:16px;margin:14px 0}
-  .status{font-weight:600;overflow-wrap:anywhere}
-  .ok{color:#1f7a32} .fel{color:#c5221f}
-  button,.lank{display:block;width:100%;background:#1f3864;color:#fff;border:0;border-radius:10px;padding:13px;font:inherit;text-align:center;text-decoration:none;cursor:pointer;margin-top:10px}
-  button.sekundar,.lank{background:#e9edf5;color:#1f3864}
-  button:disabled{opacity:.5}
-  table{width:100%;border-collapse:collapse;margin-top:10px}
-  th,td{text-align:left;padding:6px 4px;border-bottom:1px solid #eef0f4}
-  td.tal,th.tal{text-align:right}
+  html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1d2433}
+  button,input,select{font-family:inherit}
+  #karta{position:absolute;inset:0;background:#e8eef3}
+  body.dockad #karta{left:380px}
+  .panel{position:absolute;z-index:1000;background:#fff;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:18px 20px}
+  /* Spelpanelen: egen kolumn till vänster om kartan, innehållet nertill */
+  .sida{top:0;left:0;bottom:0;width:380px;border-radius:0;box-shadow:2px 0 12px rgba(0,0,0,.12);
+        overflow:auto;display:flex;flex-direction:column}
+  .sida > :first-child{margin-top:auto}
+  .mitt{top:50%;left:50%;transform:translate(-50%,-50%);width:min(580px,94vw);max-height:94%;overflow:auto}
+  @media (max-width:800px){
+    body.dockad #karta{left:0;bottom:44%}
+    .sida{top:auto;bottom:0;left:0;width:100%;height:44%;box-shadow:0 -2px 12px rgba(0,0,0,.12);padding:12px 14px}
+  }
+  .dold{display:none!important}
+  h1{font-size:1.45rem;margin:0 0 2px} h2{font-size:1.2rem;margin:0 0 10px} h3{font-size:1rem;margin:18px 0 6px}
+  .liten{font-size:.85rem;color:#5f6b7a}
+  .rubrik{font-weight:600;font-size:.9rem;margin-bottom:6px;display:block}
+  .rad{margin:14px 0}
+  .tva{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  select,input[type=text]{width:100%;padding:9px 10px;border:1.5px solid #cfd6e2;border-radius:9px;font-size:1rem;background:#fff;color:#1d2433}
+  .valrad{display:flex;flex-wrap:wrap;gap:6px}
+  label.val{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border:1.5px solid #d5dbe6;border-radius:20px;cursor:pointer;font-size:.92rem;user-select:none}
+  label.val:has(input:checked){border-color:#1f3864;background:#eef2fa}
+  label.val.av{opacity:.45;cursor:default}
+  .knapprad{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .knapp{background:#1f3864;color:#fff;border:0;border-radius:10px;padding:11px 16px;font-size:1rem;cursor:pointer}
+  .knapp:hover{filter:brightness(1.15)}
+  .knapp:disabled{opacity:.55;cursor:default}
+  .knapp.sekundar{background:#e9edf5;color:#1f3864}
+  .knapp.bred{width:100%;margin-top:4px}
+  .lank{background:none;border:0;color:#5f6b7a;text-decoration:underline;cursor:pointer;font-size:.88rem;padding:0}
+  .toppinfo{display:flex;justify-content:space-between;font-size:.88rem;color:#5f6b7a;margin-bottom:8px}
+  .fraga{font-size:1.15rem;font-weight:600;margin-bottom:12px}
+  .alt-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .alt{padding:11px 8px;border:2px solid #d5dbe6;background:#f7f9fc;border-radius:10px;font-size:.96rem;cursor:pointer;color:#1d2433}
+  .alt:hover:not(:disabled){border-color:#1f3864}
+  .alt:disabled{cursor:default}
+  .alt.ratt{background:#2e9e44;border-color:#2e9e44;color:#fff}
+  .alt.fel{background:#d93025;border-color:#d93025;color:#fff;opacity:.8}
+  .alt.facit{border-color:#2e9e44;border-width:3px;color:#1f7a32;font-weight:700}
+  #textruta{display:flex;gap:8px}
+  #textruta input{flex:1}
+  .medd{min-height:1.4em;margin:12px 0 6px;font-weight:600}
+  .medd.ok{color:#1f7a32} .medd.fel{color:#c5221f} .medd.halv{color:#b35c00}
+  .storsiffra{font-size:1.6rem;font-weight:700;margin:6px 0}
+  .studeralista{margin-top:10px}
+  .grupprubrik{font-weight:700;font-size:.85rem;color:#5f6b7a;margin:12px 0 4px;text-transform:uppercase;letter-spacing:.04em}
+  .studerapost{padding:7px 10px;border-radius:8px;cursor:pointer}
+  .studerapost:hover,.studerapost.aktiv{background:#fff4c2}
+  table.topp{width:100%;border-collapse:collapse;font-size:.88rem}
+  table.topp td,table.topp th{padding:5px 6px;border-bottom:1px solid #eef0f4;text-align:left}
+  table.topp th{color:#5f6b7a;font-weight:600}
+  table.topp tr.jag td{background:#fff4c2;font-weight:700}
+  .puls{animation:puls 1.2s ease-in-out infinite}
+  @keyframes puls{50%{stroke-opacity:.3}}
+  .leaflet-tooltip.etikett{font-weight:700;font-size:15px;padding:4px 9px;border-radius:7px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+  .leaflet-tooltip.etikett.ratt{background:#2e9e44;color:#fff;border-color:#2e9e44}
+  .leaflet-tooltip.etikett.fel{background:#d93025;color:#fff;border-color:#d93025}
+  .leaflet-tooltip-top.etikett.ratt:before{border-top-color:#2e9e44}
+  .leaflet-tooltip-top.etikett.fel:before{border-top-color:#d93025}
+  /* Hitta vägen */
+  .vaglista{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
+  .vaglista label.val{border-radius:10px;padding:8px 10px;font-size:.9rem}
+  .vaglista label.val.ratt{background:#2e9e44;border-color:#2e9e44;color:#fff}
+  .vaglista label.val.orange{background:#F08C00;border-color:#F08C00;color:#fff}
+  .vaglista label.val.fel{background:#d93025;border-color:#d93025;color:#fff}
+  .vaglista label.val.facit{border-color:#2e9e44;border-width:3px;color:#1f7a32;font-weight:700}
+  .vagfacit{font-size:.92rem;line-height:1.5;margin-top:4px}
+  .vagfacit div{margin-top:4px}
+  /* Skyltar med tunn linje till punkten (start, mål och gatunamn i facit) */
+  .skyltikon{background:none;border:0;width:0!important;height:0!important;overflow:visible}
+  .skyltikon svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+  .skylt{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-weight:700;pointer-events:none;
+         border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.3);line-height:1.2}
+  .skylt.start{background:#2e9e44;color:#fff;font-size:15px;padding:5px 10px}
+  .skylt.mal{background:#fff;color:#1d2433;border:2px solid #1d2433;font-size:15px;padding:4px 9px}
+  .skylt.gata{background:#2e9e44;color:#fff;font-size:13px;padding:3px 8px;border-radius:6px}
+  .skyltnal{position:absolute;width:12px;height:12px;left:-6px;top:-6px;border-radius:50%;border:2px solid #fff;
+            box-shadow:0 1px 4px rgba(0,0,0,.4);pointer-events:none}
+  .skyltnal.start{background:#2e9e44} .skyltnal.mal{background:#1d2433}
+  .skyltnal.gata{width:8px;height:8px;left:-4px;top:-4px;background:#1f7a32;border-width:1.5px}
+  /* Elevtävlingar */
+  .et-flikar{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0 4px}
+  .et-flikar button{border:2px solid #d5dbe6;background:#f7f9fc;color:#1d2433;border-radius:10px;padding:11px 6px;font-size:.98rem;cursor:pointer;font-weight:600}
+  .et-flikar button.vald{background:#1f3864;border-color:#1f3864;color:#fff}
+  .et-lista{border:1.5px solid #d5dbe6;border-radius:10px;padding:8px 10px;margin-top:8px}
+  .et-lista details{border-top:1px solid #eef0f4;padding:4px 0}
+  .et-lista summary{cursor:pointer;padding:6px 0;font-weight:600}
+  .et-rutor{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:2px 10px}
+  .et-rutor label{display:flex;align-items:center;gap:8px;padding:6px 2px;cursor:pointer;font-size:.93rem}
+  .et-rutor input{width:19px;height:19px;flex:none}
+  .et-mini{background:#e9edf5;color:#1f3864;border:0;border-radius:8px;padding:7px 11px;font-size:.86rem;cursor:pointer}
+  .et-kod{font-size:3.6rem;font-weight:800;letter-spacing:.18em;color:#1f3864;text-align:center;margin:4px 0;padding-left:.18em}
+  #etKodIn{text-transform:uppercase;letter-spacing:.25em;font-weight:700;text-align:center;font-size:1.6rem}
+  #etSloja{position:absolute;inset:0;z-index:900;background:#e8eef3;display:flex;align-items:center;justify-content:center;font-size:1.2rem;color:#5f6b7a}
+  body.dockad #etSloja{left:380px}
+  @media (max-width:800px){ body.dockad #etSloja{left:0;bottom:44%} .et-rutor{grid-template-columns:1fr 1fr} .et-kod{font-size:2.8rem} }
+  .et-lank{font-size:.82rem;color:#5f6b7a;word-break:break-all;user-select:all;-webkit-user-select:all}
+  .et-ruta{background:#eef2fa;border-radius:10px;padding:10px 12px;margin:12px 0}
 </style>
 </head>
 <body>
-<main>
-  <h1>🗺️ Kartquiz – test 1</h1>
-  <p class="liten">Testar om sidan kan läsa kalkylarket i en vanlig flik. Ingenting sparas.</p>
+<div id="karta"></div>
 
-  <section>
-    <h2>1. Hämta platserna</h2>
-    <div id="hamtaStatus" class="status" role="status"></div>
-    <div id="tabell"></div>
-    <button id="hamtaKnapp" class="sekundar">Hämta igen</button>
-  </section>
+<!-- START -->
+<div id="start" class="panel mitt">
+  <h1>🗺️ Kartquiz</h1>
+  <div class="liten">Lär dig gator, torg, kända platser och stadsdelar · v17</div>
+  <div id="laddar" class="rad">Laddar platser…</div>
+  <div id="startinnehall" class="dold">
+    <div class="rad tva">
+      <div><label class="rubrik" for="stad">Stad</label><select id="stad"></select></div>
+      <div id="omradrad" class="dold"><label class="rubrik" for="omrade">Område</label><select id="omrade"></select></div>
+    </div>
+    <div class="rad" id="typrad"><span class="rubrik">Vad vill du öva på?</span><div id="typval" class="valrad"></div></div>
+    <div class="rad"><span class="rubrik">Nivå</span>
+      <div class="valrad">
+        <label class="val"><input type="radio" name="niva" value="latt" checked> Lätt – 4 alternativ</label>
+        <label class="val"><input type="radio" name="niva" value="medel"> Medel – 10 alternativ</label>
+        <label class="val"><input type="radio" name="niva" value="svar"> Svår – skriv själv</label>
+        <label class="val"><input type="radio" name="niva" value="hitta"> Hitta på kartan</label>
+        <label class="val"><input type="radio" name="niva" value="vag"> 🧭 Hitta vägen</label>
+      </div>
+      <div id="vaginfo" class="liten dold" style="margin-top:8px">
+        Kartan visar en start och ett mål. Kryssa för de gator som tillsammans ger den kortaste vägen.
+        <div class="valrad" style="margin-top:8px;align-items:center">
+          <span style="font-weight:600;color:#1d2433">Start och mål:</span>
+          <label class="val"><input type="radio" name="vagstart" value="platser" checked> Torg och platser</label>
+          <label class="val"><input type="radio" name="vagstart" value="horn"> Även gatuhörn</label>
+        </div>
+      </div>
+    </div>
+    <div class="rad tva">
+      <div><label class="rubrik" for="antal">Antal frågor</label>
+        <select id="antal"><option>5</option><option selected>10</option><option>20</option><option>30</option><option value="alla">Alla</option></select></div>
+      <div><label class="rubrik" for="zoom">Utzoomning</label>
+        <select id="zoom"><option value="15">Nära</option><option value="14" selected>Normal</option><option value="13">Långt ut</option></select></div>
+    </div>
+    <div class="rad" id="ordningrad"><label class="rubrik" for="ordning">Ordning</label>
+      <select id="ordning"><option value="blandat">Blandat</option><option value="block">I block (gator, torg, platser, stadsdelar)</option></select></div>
+    <label class="val" id="prioritetrad"><input type="checkbox" id="prioritera" checked> Prioritera platser jag ofta missar</label>
+    <div id="startfel" class="medd fel"></div>
+    <div class="knapprad">
+      <button class="knapp" id="startknapp" onclick="startaQuiz()">Starta quiz</button>
+      <button class="knapp sekundar" onclick="startaStudera()">Studera kartan</button>
+    </div>
+    <div id="info" class="liten" style="margin-top:10px"></div>
+  </div>
+</div>
 
-  <section>
-    <h2>2. Skicka till kalkylarket</h2>
-    <p>Skickar det påhittade namnet ”Åsa Öberg-Test” och kontrollerar att det kommer fram. Namnet sparas inte.</p>
-    <div id="skickaStatus" class="status" role="status"></div>
-    <button id="skickaKnapp">Testa att skicka</button>
-  </section>
+<!-- SPEL -->
+<div id="spel" class="panel sida dold">
+  <div class="toppinfo"><span id="progress"></span><span id="poang"></span></div>
+  <div id="fraga" class="fraga"></div>
+  <div id="alternativ" class="alt-grid"></div>
+  <div id="textruta" class="dold">
+    <input type="text" id="svar" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Skriv namnet…">
+    <button class="knapp" onclick="svaraText()">Svara</button>
+  </div>
+  <div id="vagval" class="dold">
+    <div id="vaglista" class="vaglista"></div>
+    <button id="ratta" class="knapp bred" onclick="rattaVag()">Rätta</button>
+  </div>
+  <div id="meddelande" class="medd"></div>
+  <div id="vagfacit" class="vagfacit"></div>
+  <button id="nasta" class="knapp bred dold" onclick="nasta()">Nästa fråga →</button>
+  <div style="margin-top:12px"><button class="lank" onclick="tillStart()">Avbryt</button></div>
+</div>
 
-  <section>
-    <h2>3. Jämför med den nuvarande webbappen</h2>
-    <p>Öppna den i samma webbläsare. Visar den fortfarande felet medan steg 1 och 2 fungerar, har vi löst problemet.</p>
-    <a class="lank" id="gamla" target="_blank" rel="noopener">Öppna nuvarande Kartquiz</a>
-  </section>
+<!-- SLUT -->
+<div id="slut" class="panel sida dold">
+  <h2>Resultat</h2>
+  <div id="slutpoang" class="storsiffra"></div>
+  <div id="slutdetalj"></div>
+  <div class="knapprad">
+    <button id="ovaKnapp" class="knapp" onclick="ovaMissade()">Öva på missade</button>
+    <button class="knapp sekundar" onclick="startaQuiz()">Ny runda</button>
+    <button class="knapp sekundar" onclick="tillStart()">Till start</button>
+  </div>
+  <div id="missadeRubrik" class="grupprubrik"></div>
+  <div id="missade" class="studeralista"></div>
+</div>
 
-  <section>
-    <h2>Resultat att klistra in i chatten</h2>
-    <div id="rapport" class="liten" style="white-space:pre-line;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all"></div>
-    <button id="kopiera" class="sekundar">Kopiera resultatet</button>
-  </section>
-</main>
+<!-- STUDERA -->
+<div id="studera" class="panel sida dold">
+  <h2>Studera kartan</h2>
+  <input type="text" id="sok" placeholder="Sök…" oninput="ritaStuderaLista()">
+  <div class="knapprad">
+    <button class="knapp sekundar" onclick="visaAllaStudera()">Visa alla</button>
+    <button class="knapp sekundar" onclick="tillStart()">Tillbaka</button>
+  </div>
+  <div id="studeralista" class="studeralista"></div>
+</div>
+
+<!-- ELEVTÄVLINGAR -->
+<div id="etSloja" class="dold">Laddar kartan…</div>
+
+<div id="etSpel" class="panel sida dold">
+  <div class="toppinfo"><span id="etProgress"></span><span id="etKlocka"></span></div>
+  <div id="etFraga" class="fraga"></div>
+  <div id="etAlt" class="alt-grid"></div>
+  <div id="etText" class="dold" style="display:flex;gap:8px">
+    <input type="text" id="etSvar" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Skriv namnet…">
+    <button class="knapp" id="etSvaraText">Svara</button>
+  </div>
+  <button id="etSvaraKarta" class="knapp bred dold" disabled>Tryck på kartan först</button>
+  <div id="etMedd" class="medd"></div>
+  <button id="etNasta" class="knapp bred dold">Nästa fråga →</button>
+  <div style="margin-top:12px"><button class="lank" id="etAvbryt">Avbryt</button></div>
+</div>
+
+<div id="etSlut" class="panel sida dold">
+  <h2>Resultat</h2>
+  <div id="etSlutpoang" class="storsiffra"></div>
+  <div id="etSlutinfo" class="liten"></div>
+  <div id="etSlutfel"></div>
+  <div id="etSluttopp"></div>
+  <div class="knapprad">
+    <button class="knapp" id="etOva">Öva på missade</button>
+    <button class="knapp sekundar" id="etIgen">Spela igen (träning)</button>
+    <button class="knapp sekundar" id="etTillStart">Till start</button>
+  </div>
+  <div id="etMissRubrik" class="grupprubrik"></div>
+  <div id="etMiss" class="studeralista"></div>
+</div>
 
 <script>
+/* ============================================================
+ * KONTAKTEN MED KALKYLARKET
+ * Anropen går till Api.gs i Apps Script, utan att någon Google-inloggning skickas med
+ * (credentials: 'omit'). Därför spelar det ingen roll hur många konton man är inloggad på.
+ * ============================================================ */
 const WEBBAPP = 'https://script.google.com/macros/s/AKfycbwMq4VVg0m9vrVPUAfLOZ0ZO-mPK4N3FIEF6-QdSOf4bOtS7dgwPbhwM8bhokgP5Dth/exec';
-const TESTNAMN = 'Åsa Öberg-Test';
 const MAXTID = 60000; // millisekunder
-const el = id => document.getElementById(id);
-const resultat = { hamta: 'inte klart', skicka: 'inte testat' };
+const LASANROP = ['hamtaPlatser', 'hamtaGatunat', 'elevHamta', 'elevTopplista']; // sparar inget, får därför försöka en gång till
 
-/** Anropar webbappen utan att skicka med någon Google-inloggning (credentials: 'omit') */
-async function server(fn, ...args) {
+async function anropa(fn, args) {
   const stopp = new AbortController();
   const klocka = setTimeout(() => stopp.abort(), MAXTID);
-  let text;
+  let d;
   try {
     const svar = await fetch(WEBBAPP, {
-      method: 'POST',
-      credentials: 'omit',
-      redirect: 'follow',
+      method: 'POST', credentials: 'omit', redirect: 'follow',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ fn, args }),
-      signal: stopp.signal
+      body: JSON.stringify({ fn, args }), signal: stopp.signal
     });
-    text = await svar.text();
+    d = JSON.parse(await svar.text());
   } catch (e) {
-    if (e.name === 'AbortError') throw new Error('Inget svar inom ' + MAXTID / 1000 + ' sekunder.');
-    throw new Error('Webbappen gick inte att nå (' + e.message + '). Kontrollera nätet och att en ny version är implementerad med åtkomst Alla.');
+    const fel = new Error('Ingen kontakt med servern. Kontrollera nätet och försök igen.');
+    fel.kontakt = true;
+    throw fel;
   } finally { clearTimeout(klocka); }
-  let d;
-  try { d = JSON.parse(text); }
-  catch (e) { throw new Error('Google svarade med en webbsida i stället för data. Kontrollera att en ny version är implementerad med åtkomst Alla.'); }
-  if (!d.ok) throw new Error('Skriptet svarade: ' + d.fel);
-  return { data: d.data, kb: Math.round(text.length / 1024) };
+  if (!d.ok) throw new Error(d.fel || 'Något gick fel på servern.');
+  return d.data;
 }
-
-const sekunder = t0 => ((performance.now() - t0) / 1000).toFixed(1).replace('.', ',') + ' s';
-function status(id, text, klass) { el(id).textContent = text; el(id).className = 'status ' + (klass || ''); }
-function rapport() {
-  el('rapport').textContent = 'Kartquiz test 1\nHämta: ' + resultat.hamta + '\nSkicka: ' + resultat.skicka + '\nWebbläsare: ' + navigator.userAgent;
-}
-
-async function hamta() {
-  const knapp = el('hamtaKnapp'), t0 = performance.now();
-  knapp.disabled = true; el('tabell').textContent = '';
-  resultat.hamta = 'pågår'; rapport();
-  status('hamtaStatus', 'Hämtar…');
-  try {
-    const r = await server('hamtaPlatser'), platser = r.data.platser, tid = sekunder(t0);
-    if (!platser.length) throw new Error('Kontakten fungerar, men inga platser hittades i fliken Platser.');
-    resultat.hamta = `OK, ${platser.length} platser, ${r.kb} kB, ${tid}`;
-    status('hamtaStatus', `✅ Fungerar! ${platser.length} platser hämtades på ${tid}.`, 'ok');
-    ritaTabell(platser);
-  } catch (e) {
-    resultat.hamta = 'FEL efter ' + sekunder(t0) + ': ' + e.message;
-    status('hamtaStatus', '❌ ' + e.message, 'fel');
+async function server(fn, ...args) {
+  try { return await anropa(fn, args); }
+  catch (e) {
+    if (!e.kontakt || !LASANROP.includes(fn)) throw e;
+    await new Promise(r => setTimeout(r, 1500));
+    return anropa(fn, args);
   }
-  knapp.disabled = false; rapport();
 }
 
-function ritaTabell(platser) {
-  const stader = new Map();
-  platser.forEach(p => {
-    const s = stader.get(p.stad) || { antal: 0, form: 0 };
-    s.antal++; if (p.geo) s.form++;
-    stader.set(p.stad, s);
-  });
-  const tabell = document.createElement('table');
-  const rad = (celler, typ) => {
-    const tr = tabell.insertRow();
-    celler.forEach((c, i) => { const x = document.createElement(typ); x.textContent = c; if (i) x.className = 'tal'; tr.appendChild(x); });
-  };
-  rad(['Stad', 'Platser', 'Med kartform'], 'th');
-  [...stader.keys()].sort((a, b) => a.localeCompare(b, 'sv')).forEach(s => rad([s, stader.get(s).antal, stader.get(s).form], 'td'));
-  el('tabell').replaceChildren(tabell);
-}
+/* Webbläsarens eget minne på den här enheten */
+const lagra = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} };
+const hamta = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+const hamtaObjekt = k => { try { return JSON.parse(hamta(k) || '{}') || {}; } catch (e) { return {}; } };
 
-async function skicka() {
-  const knapp = el('skickaKnapp'), t0 = performance.now();
-  knapp.disabled = true;
-  resultat.skicka = 'pågår'; rapport();
-  status('skickaStatus', 'Skickar…');
-  try {
-    const r = await server('testaSkicka', TESTNAMN), tid = sekunder(t0);
-    if (r.data.mottaget !== TESTNAMN) throw new Error('Texten förändrades på vägen: ' + r.data.mottaget);
-    resultat.skicka = 'OK, ' + tid;
-    status('skickaStatus', `✅ Fungerar! Namnet kom fram rätt på ${tid}.`, 'ok');
-  } catch (e) {
-    resultat.skicka = 'FEL efter ' + sekunder(t0) + ': ' + e.message;
-    status('skickaStatus', '❌ ' + e.message, 'fel');
-  }
-  knapp.disabled = false; rapport();
-}
-
-el('gamla').href = WEBBAPP;
-el('hamtaKnapp').onclick = hamta;
-el('skickaKnapp').onclick = skicka;
-el('kopiera').onclick = async () => {
-  try { await navigator.clipboard.writeText(el('rapport').textContent); el('kopiera').textContent = 'Kopierat ✔'; }
-  catch (e) { el('kopiera').textContent = 'Markera texten ovanför och kopiera'; }
-  setTimeout(() => { el('kopiera').textContent = 'Kopiera resultatet'; }, 2500);
+const GUL = '#FFD400', GRON = '#2E9E44', ROD = '#D93025', ORANGE = '#F08C00';
+const TYPER = ['gata', 'torg', 'plats', 'stadsdel'];
+const TYPNAMN = { gata: 'Gator', torg: 'Torg', plats: 'Kända platser', stadsdel: 'Stadsdelar' };
+const ALTERNATIV = { latt: 4, medel: 10 };
+const FRAGOR = {
+  gata: 'Vad heter den gula gatan?',
+  torg: 'Vad heter det gula torget?',
+  plats: 'Vad heter den gula platsen?',
+  stadsdel: 'Vad heter den gula stadsdelen?'
 };
-hamta();
+
+let ALLA = [];
+let karta, formLager, etikettLager;
+let R = null; // pågående runda
+
+const el = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nyckel = p => [p.stad, p.typ, p.namn].join('|').toLowerCase();
+
+/* ---------- LADDA KARTBIBLIOTEK ---------- */
+const cdn = fil => ['https://cdn.jsdelivr.net/npm/' + fil, 'https://unpkg.com/' + fil];
+function laddaSkript(urls, klar) {
+  return new Promise((ok, fel) => {
+    let i = 0;
+    const nasta = () => {
+      if (i >= urls.length) return fel(new Error('kunde inte hämta ' + urls[0].split('/').pop()));
+      const s = document.createElement('script');
+      s.src = urls[i++];
+      s.onload = () => (klar && !klar()) ? (s.remove(), nasta()) : ok();
+      s.onerror = () => { s.remove(); nasta(); };
+      document.head.appendChild(s);
+    };
+    nasta();
+  });
+}
+function laddaCss(urls) {
+  const l = document.createElement('link');
+  l.rel = 'stylesheet'; l.href = urls[0];
+  l.onerror = () => { l.onerror = null; l.href = urls[1]; };
+  document.head.appendChild(l);
+}
+async function laddaLeaflet() {
+  laddaCss(cdn('leaflet@1.9.4/dist/leaflet.css'));
+  await laddaSkript(cdn('leaflet@1.9.4/dist/leaflet.js'), () => typeof window.L !== 'undefined');
+}
+async function laddaMaplibre() {
+  laddaCss(cdn('maplibre-gl@4.7.1/dist/maplibre-gl.css'));
+  await laddaSkript(cdn('maplibre-gl@4.7.1/dist/maplibre-gl.js'), () => typeof window.maplibregl !== 'undefined');
+  await laddaSkript(cdn('@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js'), () => !!(window.L && L.maplibreGL));
+}
+
+/* ---------- START ---------- */
+async function init() {
+  try { await laddaLeaflet(); }
+  catch (e) { el('laddar').textContent = 'Kartbiblioteket kunde inte laddas (' + e.message + '). Ladda om sidan.'; return; }
+  karta = L.map('karta', { zoomControl: false }).setView([59.3293, 18.0686], 13);
+  L.control.zoom({ position: 'topright' }).addTo(karta);
+  // Platsernas former kommer från OpenStreetMap, så källan ska alltid synas
+  karta.attributionControl.addAttribution('© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>');
+  laddaBakgrundskartor();
+  formLager = L.layerGroup().addTo(karta);
+  etikettLager = L.layerGroup().addTo(karta);
+  karta.on('click', kartKlick);
+  karta.on('zoomend resize', placeraSkyltar); // skyltarnas placering räknas om när skalan ändras
+
+  const vs = document.querySelector(`input[name=vagstart][value="${hamta('kartquiz_vagstart') === 'horn' ? 'horn' : 'platser'}"]`);
+  vs.checked = true;
+  const inst = hamtaObjekt('kartquiz_inst2');
+  if (inst.ordning) el('ordning').value = inst.ordning;
+  if (inst.zoom) el('zoom').value = inst.zoom;
+
+  el('svar').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (R && !R.klar) svaraText(); else nasta(); }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || !R || el('spel').classList.contains('dold')) return;
+    if (document.activeElement && document.activeElement.tagName === 'BUTTON') return;
+    if (R.klar) nasta();
+    else if (R.vag) rattaVag();
+  });
+  el('stad').addEventListener('change', () => { lagra('kartquiz_stad', el('stad').value); uppdateraOmraden(); uppdateraTyper(); });
+  el('omrade').addEventListener('change', () => { sparaOmradesval(); uppdateraTyper(); });
+  document.querySelectorAll('input[name=niva]').forEach(r => r.addEventListener('change', uppdateraNivaval));
+  laddaPlatser();
+}
+
+/* Bakgrundskartor: OpenFreeMap (gratis, ingen nyckel). Alla textlager tas bort,
+   så inga namn kan synas oavsett zoom. Satellit från Esri som extra val. */
+async function laddaBakgrundskartor() {
+  const kartor = {};
+  const stilar = { 'Ljus karta': 'positron', 'Färgkarta': 'bright' };
+  let mlOk = true;
+  try { await laddaMaplibre(); } catch (e) { mlOk = false; console.log('MapLibre kunde inte laddas', e); }
+  for (const namn in (mlOk ? stilar : {})) {
+    try {
+      const svar = await fetch('https://tiles.openfreemap.org/styles/' + stilar[namn]);
+      const stil = await svar.json();
+      stil.layers = stil.layers.filter(l => l.type !== 'symbol'); // bort med all text och alla ikoner
+      kartor[namn] = L.maplibreGL({ style: stil, attribution: '© OpenFreeMap © OpenMapTiles' });
+    } catch (e) { console.log('Kunde inte ladda ' + namn, e); }
+  }
+  kartor['Satellit'] = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    maxNativeZoom: 19, maxZoom: 19, attribution: 'Bilder © Esri, Maxar, Earthstar Geographics'
+  });
+  (kartor[hamta('kartquiz_karta2')] || kartor['Ljus karta'] || kartor['Satellit']).addTo(karta);
+  L.control.layers(kartor, null, { position: 'topright' }).addTo(karta);
+  karta.on('baselayerchange', e => lagra('kartquiz_karta2', e.name));
+}
+
+function zoomGrans() { return Number(el('zoom').value) || 14; }
+
+/* ---------- PLATSERNA ----------
+ * Platserna sparas i webbläsaren. Nästa gång visas de direkt, och sidan kontrollerar
+ * i bakgrunden om kalkylarket har ändrats. Ändringar tas i bruk när man är på startsidan.
+ */
+const PLATSNYCKEL = 'kartquiz_platser';
+let visadText = '', nyaPlatser = null, hamtning = null;
+
+function laddaPlatser() {
+  const sparat = hamta(PLATSNYCKEL);
+  if (sparat) {
+    try { dataLaddad(JSON.parse(sparat)); if (ALLA.length) visadText = sparat; }
+    catch (e) { ALLA = []; }
+  }
+  el('laddar').textContent = 'Laddar platser… Första gången tar det några sekunder.';
+  hamtning = hamtaFarska();
+  hamtning.catch(e => {
+    if (visadText) return; // det går att träna med de sparade platserna
+    el('laddar').innerHTML = `<div class="medd fel">${esc(e.message)}</div><button class="knapp">Försök igen</button>`;
+    el('laddar').querySelector('button').onclick = laddaPlatser;
+  });
+}
+async function hamtaFarska() {
+  const d = await server('hamtaPlatser'), text = JSON.stringify(d);
+  if (text === visadText) return;
+  nyaPlatser = d;
+  lagra(PLATSNYCKEL, text);
+  anvandNya(!visadText);
+}
+/** Byter till nyhämtade platser, men aldrig mitt i en övning eller i formuläret för en tävling */
+function anvandNya(genast) {
+  if (!nyaPlatser) return;
+  const upptagen = el('start').classList.contains('dold') || (el('etVy') && !el('etVy').classList.contains('dold')) || el('startknapp').disabled;
+  if (upptagen && !genast) return;
+  const d = nyaPlatser;
+  nyaPlatser = null;
+  visadText = JSON.stringify(d);
+  dataLaddad(d);
+}
+/** Finns inte alla platser i en tävling här? Då hämtas platserna på nytt. */
+async function sakraPlatser(saknas) {
+  if (!saknas()) return;
+  try { await hamtning; } catch (e) {}
+  anvandNya(true);
+  if (!saknas()) return;
+  await hamtaFarska();
+  anvandNya(true);
+}
+
+function dataLaddad(d) {
+  const statistik = hamtaObjekt('kartquiz_statistik');
+  Object.keys(NATCACHE).forEach(k => delete NATCACHE[k]);
+  ALLA = [];
+  d.platser.forEach(rad => {
+    if (!rad.geo || TYPER.indexOf(rad.typ) < 0) return;
+    const p = Object.assign({}, rad, { omraden: rad.omraden || [] });
+    try { p.g = JSON.parse(p.geo); } catch (e) { return; }
+    delete p.geo;
+    [p.ratt, p.fel] = statistik[nyckel(p)] || [0, 0];
+    berakna(p);
+    ALLA.push(p);
+  });
+  const stader = [...new Set(ALLA.map(p => p.stad))].sort((a, b) => a.localeCompare(b, 'sv'));
+  if (!stader.length) { el('laddar').textContent = 'Det finns inga platser att öva på ännu.'; return; }
+  if (!el('laddar').classList.contains('dold')) { // första gången
+    el('laddar').classList.add('dold');
+    el('startinnehall').classList.remove('dold');
+  }
+  const vald = el('stad').value || hamta('kartquiz_stad') || 'Stockholm';
+  el('stad').innerHTML = stader.map(s => `<option>${esc(s)}</option>`).join('');
+  el('stad').value = stader.includes(vald) ? vald : stader[0];
+  uppdateraOmraden();
+  uppdateraNivaval();
+}
+
+/** Det man missar sparas bara i den egna webbläsaren och styr vilka platser som kommer oftare */
+function sparaStatistik(p) {
+  const s = hamtaObjekt('kartquiz_statistik');
+  s[nyckel(p)] = [p.ratt, p.fel];
+  lagra('kartquiz_statistik', JSON.stringify(s));
+}
+
+/* ---------- OMRÅDEN ----------
+ * En plats kan höra till flera områden ("Innerstaden, Södermalm"). Väljer man ett område
+ * används bara platser med det området. "Hela staden" = alla platser i staden.
+ */
+function harOmrade(p, omr) { return !omr || (p.omraden || []).some(o => norm(o) === norm(omr)); }
+function omradenI(stad) {
+  const sett = new Map();
+  ALLA.forEach(p => {
+    if (p.stad !== stad) return;
+    (p.omraden || []).forEach(o => { const n = norm(o); if (n && !sett.has(n)) sett.set(n, o); });
+  });
+  return [...sett.values()].sort((a, b) => a.localeCompare(b, 'sv'));
+}
+function valtOmrade() { return el('omradrad').classList.contains('dold') ? '' : el('omrade').value; }
+function platserIValet() { const stad = el('stad').value, omr = valtOmrade(); return ALLA.filter(p => p.stad === stad && harOmrade(p, omr)); }
+
+/** Fyller rullistan Område för vald stad. Rullistan visas bara om staden har platser med område. */
+function uppdateraOmraden() {
+  const stad = el('stad').value, lista = omradenI(stad), sel = el('omrade');
+  const onskat = sel.dataset.stad === stad ? sel.value : (hamtaObjekt('kartquiz_omrade')[stad] || '');
+  sel.innerHTML = `<option value="">Hela ${esc(stad)}</option>` + lista.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
+  sel.value = lista.indexOf(onskat) >= 0 ? onskat : '';
+  sel.dataset.stad = stad;
+  el('omradrad').classList.toggle('dold', !lista.length);
+}
+function sparaOmradesval() {
+  const m = hamtaObjekt('kartquiz_omrade');
+  m[el('stad').value] = valtOmrade();
+  lagra('kartquiz_omrade', JSON.stringify(m));
+}
+function sparaInst() { lagra('kartquiz_inst2', JSON.stringify({ ordning: el('ordning').value, zoom: el('zoom').value })); }
+
+function uppdateraTyper() {
+  const tidigare = valdaTyper();
+  // Kategorier som var gråade (0 platser) kryssas i när de blir tillgängliga igen
+  const forraAv = [...document.querySelectorAll('#typval input:disabled')].map(i => i.value);
+  const bas = platserIValet();
+  el('typval').innerHTML = TYPER.map(t => {
+    const n = bas.filter(p => p.typ === t).length;
+    const checked = n && (tidigare.length ? (tidigare.includes(t) || forraAv.includes(t)) : true) ? 'checked' : '';
+    return `<label class="val ${n ? '' : 'av'}"><input type="checkbox" value="${t}" ${checked} ${n ? '' : 'disabled'}> ${TYPNAMN[t]} (${n})</label>`;
+  }).join('');
+  if (bas.length) karta.fitBounds(L.latLngBounds(bas.map(p => p.mitt)).pad(0.1));
+}
+
+/** Hitta vägen använder inte kategorier, ordning eller prioritering – de döljs när nivån är vald */
+function uppdateraNivaval() {
+  const vag = valdNiva() === 'vag';
+  ['typrad', 'prioritetrad', 'ordningrad'].forEach(id => el(id).classList.toggle('dold', vag));
+  el('vaginfo').classList.toggle('dold', !vag);
+  el('startfel').textContent = '';
+  uppdateraTyper();
+}
+
+function valdaTyper() { return [...document.querySelectorAll('#typval input:checked')].map(i => i.value); }
+function valdNiva() { return document.querySelector('input[name=niva]:checked').value; }
+
+function visa(id) {
+  ['start', 'spel', 'slut', 'studera'].forEach(x => el(x).classList.toggle('dold', x !== id));
+  document.body.classList.toggle('dockad', id !== 'start');
+  karta.invalidateSize(false); // kartan har bytt storlek
+}
+function tillStart() { rensaKarta(); R = null; visa('start'); anvandNya(); }
+
+/* ---------- GEOMETRI ---------- */
+function allaPunkter(g) { return g.k === 'N' ? [g.d] : [].concat(...g.d); }
+
+function berakna(p) {
+  const pts = allaPunkter(p.g);
+  p.bounds = L.latLngBounds(pts);
+  if (p.g.k === 'N') { p.mitt = L.latLng(p.g.d); return; }
+  const c = p.bounds.getCenter();
+  if (p.g.k === 'P' && p.g.d.some(r => inuti([c.lng, c.lat], r.map(q => [q[1], q[0]])))) { p.mitt = c; return; }
+  let bast = pts[0], bd = Infinity;
+  pts.forEach(q => { const d = (q[0] - c.lat) ** 2 + ((q[1] - c.lng) * 0.5) ** 2; if (d < bd) { bd = d; bast = q; } });
+  p.mitt = L.latLng(bast);
+}
+
+function inuti(p, ring) {
+  let inne = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+    if (((yi > p[1]) !== (yj > p[1])) && (p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi)) inne = !inne;
+  }
+  return inne;
+}
+
+function segDist(p, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+  let t = l2 ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
+}
+
+/** Avstånd i meter från klickpunkt till platsen (0 om man klickat inuti en yta) */
+function avstand(p, ll) {
+  const kx = 111320 * Math.cos(ll.lat * Math.PI / 180), ky = 110540;
+  const xy = q => [q[1] * kx, q[0] * ky];
+  const P = [ll.lng * kx, ll.lat * ky], g = p.g;
+  if (g.k === 'N') { const Q = xy(g.d); return Math.hypot(P[0] - Q[0], P[1] - Q[1]); }
+  if (g.k === 'P' && g.d.some(r => inuti(P, r.map(xy)))) return 0;
+  let min = Infinity;
+  g.d.forEach(s => {
+    const S = s.map(xy);
+    for (let i = 0; i < S.length - 1; i++) min = Math.min(min, segDist(P, S[i], S[i + 1]));
+  });
+  return min;
+}
+
+function grans(p) {
+  if (p.g.k === 'N') return { torg: 120, plats: 150, stadsdel: 500, gata: 100 }[p.typ] || 150;
+  if (p.g.k === 'P') return p.typ === 'stadsdel' ? 150 : 50;
+  return 60;
+}
+function fmt(d) { return d < 1000 ? (Math.round(d / 10) * 10) + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km'; }
+
+/* ---------- RITA PÅ KARTAN ---------- */
+function ritaForm(p, farg, interaktiv) {
+  const g = p.g, grp = L.featureGroup(), ia = !!interaktiv;
+  if (g.k === 'L') {
+    g.d.forEach(s => L.polyline(s, { color: '#1d2433', weight: 14, opacity: .28, lineCap: 'round', lineJoin: 'round', interactive: false, roll: 'kontur' }).addTo(grp));
+    g.d.forEach(s => L.polyline(s, { color: farg, weight: 8, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: ia, roll: 'linje' }).addTo(grp));
+  } else if (g.k === 'P') {
+    const rings = g.d.map(r => [r]);
+    L.polygon(rings, { color: '#1d2433', weight: 7, opacity: .25, fill: false, interactive: false, roll: 'kontur' }).addTo(grp);
+    L.polygon(rings, { color: farg, weight: 4, fillColor: farg, fillOpacity: .38, interactive: ia, roll: 'yta' }).addTo(grp);
+  } else {
+    L.circleMarker(g.d, { radius: 18, color: '#1d2433', weight: 3, fillColor: farg, fillOpacity: .95, interactive: ia, roll: 'punkt' }).addTo(grp);
+  }
+  if (!ia) ritaRing(p, farg, grp);   // inte i "Visa alla", där skulle det bli för många ringar
+  grp.addTo(formLager);
+  return grp;
+}
+
+/** Små platser (punkter, byggnader, korta gator) får en stor pulserande ring runt sig så att de syns */
+function ritaRing(p, farg, grp) {
+  const g = p.g, b = L.latLngBounds(allaPunkter(g));
+  if (g.k !== 'N' && b.getNorthEast().distanceTo(b.getSouthWest()) > 150) return;
+  const c = p.mitt || b.getCenter();
+  L.circleMarker(c, { radius: 34, color: '#1d2433', weight: 10, opacity: .3, fill: false, interactive: false, roll: 'kontur' }).addTo(grp);
+  L.circleMarker(c, { radius: 34, color: farg, weight: 6, opacity: 1, fill: false, interactive: false, roll: 'ring', className: 'puls' }).addTo(grp);
+}
+
+function farga(grp, farg) {
+  grp.eachLayer(l => {
+    const r = l.options.roll;
+    if (r === 'kontur') return;
+    if (r === 'punkt') l.setStyle({ fillColor: farg });
+    else if (r === 'yta') l.setStyle({ color: farg, fillColor: farg });
+    else l.setStyle({ color: farg });
+  });
+}
+
+function visaEtikett(p, klass) {
+  L.circleMarker(p.mitt, { radius: 1, opacity: 0, fillOpacity: 0, interactive: false })
+    .bindTooltip(esc(p.namn), { permanent: true, direction: 'top', className: 'etikett ' + (klass || ''), offset: [0, -38] })
+    .addTo(etikettLager);
+}
+function rensaKarta() { formLager.clearLayers(); etikettLager.clearLayers(); SKYLTAR = []; SKYLT_HINDER = []; }
+
+/* ---------- SKYLTAR MED LINJE ----------
+ * En skylt har en punkt på kartan (nål) och en text som placeras en bit bort, med en tunn linje emellan.
+ * Placeringen räknas i skärmpixlar: skyltarna får inte krocka med varandra, med nålarna
+ * eller med "hinder" (t.ex. området mellan start och mål, eller vägen i facit).
+ */
+let SKYLTAR = [], SKYLT_HINDER = [];
+const SKYLTSTIL = {
+  start: { font: '700 15px system-ui, sans-serif', pad: 22, h: 30, farg: '#2e9e44', avst: [34, 60, 95, 140] },
+  mal:   { font: '700 15px system-ui, sans-serif', pad: 24, h: 30, farg: '#1d2433', avst: [34, 60, 95, 140] },
+  gata:  { font: '700 13px system-ui, sans-serif', pad: 18, h: 24, farg: '#1f7a32', avst: [26, 48, 75, 110] }
+};
+let matCanvas = null;
+function textBredd(text, font) {
+  if (!matCanvas) matCanvas = document.createElement('canvas');
+  const c = matCanvas.getContext('2d'); c.font = font;
+  return c.measureText(text).width;
+}
+
+/** Lägger till en skylt. vinkel() ger önskad riktning (radianer, skärmkoordinater). */
+function laggSkylt(ll, text, klass, vinkel) {
+  const st = SKYLTSTIL[klass];
+  const s = { ll: L.latLng(ll), text, klass, vinkel, w: textBredd(text, st.font) + st.pad, h: st.h, st };
+  s.marker = L.marker(s.ll, { icon: L.divIcon({ className: 'skyltikon', iconSize: null, html: '' }), interactive: false, keyboard: false, zIndexOffset: klass === 'gata' ? 0 : 1000 }).addTo(etikettLager);
+  SKYLTAR.push(s);
+}
+
+function placeraSkyltar() {
+  if (!SKYLTAR.length || !karta) return;
+  const storlek = karta.getSize();
+  // Hinder: punkter var 10:e pixel längs hinderlinjerna
+  const hinder = [];
+  SKYLT_HINDER.forEach(linje => {
+    const P = linje.map(p => karta.latLngToContainerPoint(p));
+    for (let i = 0; i < P.length - 1; i++) {
+      const n = Math.max(1, Math.ceil(P[i].distanceTo(P[i + 1]) / 10));
+      for (let k = 0; k <= n; k++) hinder.push(L.point(P[i].x + (P[i + 1].x - P[i].x) * k / n, P[i].y + (P[i + 1].y - P[i].y) * k / n));
+    }
+  });
+  const lagda = [];
+  SKYLTAR.forEach(s => { s.px = karta.latLngToContainerPoint(s.ll); lagda.push({ x0: s.px.x - 10, y0: s.px.y - 10, x1: s.px.x + 10, y1: s.px.y + 10 }); });
+  const krock = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+
+  SKYLTAR.forEach(s => {
+    const bas = s.vinkel ? s.vinkel() : -Math.PI / 2;
+    let bast = null, bastPoang = Infinity;
+    s.st.avst.forEach((d, di) => {
+      [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6].forEach(k => {
+        const v = bas + k * Math.PI / 6, cx = Math.cos(v), cy = Math.sin(v);
+        const ut = Math.abs(cx) * s.w / 2 + Math.abs(cy) * s.h / 2;
+        const mx = s.px.x + cx * (d + ut), my = s.px.y + cy * (d + ut);
+        const r = { x0: mx - s.w / 2 - 3, y0: my - s.h / 2 - 3, x1: mx + s.w / 2 + 3, y1: my + s.h / 2 + 3 };
+        let p = di * 0.8 + Math.abs(k) * 0.35;
+        lagda.forEach(o => { if (krock(r, o)) p += 12; });
+        hinder.forEach(h => { if (h.x > r.x0 && h.x < r.x1 && h.y > r.y0 && h.y < r.y1) p += 1.5; });
+        if (r.x0 < 4 || r.y0 < 4 || r.x1 > storlek.x - 4 || r.y1 > storlek.y - 4) p += 8; // utanför kartan
+        if (p < bastPoang) { bastPoang = p; bast = { mx, my, r }; }
+      });
+    });
+    lagda.push(bast.r);
+    const dx = Math.round(bast.mx - s.px.x), dy = Math.round(bast.my - s.px.y);
+    // Linjen slutar vid skyltens kant (inte i mitten, där den skulle synas genom texten)
+    const andel = Math.min(Math.abs(dx) ? (s.w / 2) / Math.abs(dx) : Infinity, Math.abs(dy) ? (s.h / 2) / Math.abs(dy) : Infinity, 1);
+    const lx = Math.round(dx * (1 - andel)), ly = Math.round(dy * (1 - andel));
+    s.marker.setIcon(L.divIcon({
+      className: 'skyltikon', iconSize: null,
+      html: `<svg width="1" height="1"><line x1="0" y1="0" x2="${lx}" y2="${ly}" stroke="#fff" stroke-width="4" stroke-linecap="round"/>` +
+        `<line x1="0" y1="0" x2="${lx}" y2="${ly}" stroke="${s.st.farg}" stroke-width="2" stroke-linecap="round"/></svg>` +
+        `<div class="skyltnal ${s.klass}"></div>` +
+        `<div class="skylt ${s.klass}" style="left:${dx}px;top:${dy}px">${esc(s.text)}</div>`
+    }));
+  });
+}
+
+/** Panelen ligger utanför kartan, så bara en jämn marginal behövs */
+function padd() { return window.innerWidth > 800 ? { padding: [50, 50] } : { padding: [25, 25] }; }
+function zoomaTill(p) {
+  karta.fitBounds(p.g.k === 'N' ? p.mitt.toBounds(600) : p.bounds, Object.assign({ maxZoom: zoomGrans() }, padd()));
+}
+
+/* ---------- QUIZ ---------- */
+function blanda(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function vikt(p) { return Math.min(6, Math.max(0.4, (p.fel + 1) / (p.ratt + 1))); }
+
+function viktatUrval(pool, n) {
+  const kvar = pool.slice(), ut = [];
+  while (ut.length < n && kvar.length) {
+    const summa = kvar.reduce((s, p) => s + vikt(p), 0);
+    let r = Math.random() * summa, idx = 0;
+    for (; idx < kvar.length; idx++) { r -= vikt(kvar[idx]); if (r <= 0) break; }
+    ut.push(kvar.splice(Math.min(idx, kvar.length - 1), 1)[0]);
+  }
+  return ut;
+}
+
+function startaQuiz(lista) {
+  if (valdNiva() === 'vag') { startaVag(); return; }
+  const stad = el('stad').value, omrade = valtOmrade(), typer = valdaTyper(), niva = valdNiva();
+  el('startfel').textContent = '';
+  const iStad = platserIValet(); // stadens platser, eller bara områdets om ett område är valt
+  const pool = iStad.filter(p => typer.includes(p.typ));
+  if (!lista && !pool.length) { visa('start'); el('startfel').textContent = 'Välj minst en kategori som har platser.'; return; }
+  const antalVal = el('antal').value;
+  const antal = antalVal === 'alla' ? pool.length : Math.min(pool.length, Number(antalVal));
+  const fragor = lista ? blanda(lista.slice())
+    : (el('prioritera').checked ? viktatUrval(pool, antal) : blanda(pool.slice()).slice(0, antal));
+  if (el('ordning').value === 'block') {
+    fragor.sort((a, b) => TYPER.indexOf(a.typ) - TYPER.indexOf(b.typ)); // ordningen inom varje typ förblir slumpad
+  }
+  sparaInst();
+  sparaOmradesval();
+  R = {
+    stad, omrade, niva, fragor, i: 0, poang: 0, svar: [], iStad,
+    helaStaden: ALLA.filter(p => p.stad === stad), vyer: stadsvyer(iStad)
+  };
+  visa('spel');
+  visaFraga();
+}
+
+/**
+ * Svarsalternativ. På Medel väljs ungefär två tredjedelar bland närliggande platser av samma typ och
+ * resten slumpas från hela staden (eller området). Ordningen blandas alltid. Har området för få platser
+ * fylls alternativen på från resten av staden.
+ */
+function valjAlternativ(ratt, antal, nara) {
+  const sett = new Set([norm(ratt.namn)]);
+  const kandidater = blanda(R.iStad.filter(p => p !== ratt)).filter(p => {
+    const n = norm(p.namn); if (sett.has(n)) return false; sett.add(n); return true;
+  });
+  const sammaTyp = kandidater.filter(p => p.typ === ratt.typ);
+  const ovriga = kandidater.filter(p => p.typ !== ratt.typ);
+  const behov = antal - 1;
+  let valda;
+  if (nara) {
+    const naraLista = sammaTyp.slice().sort((a, b) => a.mitt.distanceTo(ratt.mitt) - b.mitt.distanceTo(ratt.mitt)).slice(0, behov * 2);
+    valda = blanda(naraLista).slice(0, Math.min(naraLista.length, Math.round(behov * 2 / 3)));
+    valda = valda.concat(blanda(sammaTyp.filter(p => valda.indexOf(p) < 0)).slice(0, behov - valda.length));
+  } else valda = sammaTyp.slice(0, behov);
+  if (valda.length < behov) valda = valda.concat(ovriga.slice(0, behov - valda.length));
+  if (valda.length < behov && R.helaStaden) { // för få platser i området: fyll på från resten av staden
+    const extra = blanda(R.helaStaden.filter(p => { const n = norm(p.namn); if (sett.has(n)) return false; sett.add(n); return true; }));
+    const ordnad = extra.filter(p => p.typ === ratt.typ).concat(extra.filter(p => p.typ !== ratt.typ));
+    valda = valda.concat(ordnad.slice(0, behov - valda.length));
+  }
+  return blanda(valda.concat([ratt]));
+}
+
+function visaFraga() {
+  if (R.vag) { visaVagFraga(); return; }
+  rensaKarta();
+  const q = R.fragor[R.i];
+  Object.assign(R, { q, forsok: 0, klar: false, form: null });
+  el('progress').textContent = `Fråga ${R.i + 1} av ${R.fragor.length}`;
+  el('poang').textContent = `Poäng: ${R.poang}`;
+  medd('', '');
+  el('alternativ').innerHTML = '';
+  ['nasta', 'alternativ', 'textruta', 'vagval'].forEach(id => el(id).classList.add('dold'));
+  el('vagfacit').innerHTML = '';
+
+  if (R.niva === 'hitta') {
+    el('fraga').innerHTML = `Var ligger <b>${esc(q.namn)}</b>?<div class="liten">${esc(TYPNAMN[q.typ])} – klicka på kartan</div>`;
+    karta.fitBounds(vyFor(q), padd());
+    return;
+  }
+  R.form = ritaForm(q, GUL);
+  el('fraga').textContent = FRAGOR[q.typ];
+  if (R.niva === 'svar') {
+    el('textruta').classList.remove('dold');
+    const inp = el('svar'); inp.value = ''; inp.disabled = false;
+    setTimeout(() => inp.focus(), 60);
+  } else {
+    const box = el('alternativ');
+    box.classList.remove('dold');
+    valjAlternativ(q, ALTERNATIV[R.niva], R.niva === 'medel').forEach(p => {
+      const b = document.createElement('button');
+      b.className = 'alt'; b.textContent = p.namn; b.dataset.namn = p.namn;
+      b.onclick = () => valt(b, p);
+      box.appendChild(b);
+    });
+  }
+  zoomaTill(q);
+}
+
+/**
+ * Utzoomning för "Hitta på kartan". Stadens kärna = cirkeln runt platsernas mittpunkt (median)
+ * som rymmer ca 72 % av platserna. Tre fasta lägen: kärnan, större och hela staden. Kartan zoomar
+ * alltid ut jämnt runt mitten, aldrig mot platsen, så att zoomen inte avslöjar åt vilket håll den ligger.
+ */
+function stadsvyer(platser) {
+  const median = a => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
+  const c = L.latLng(median(platser.map(p => p.mitt.lat)), median(platser.map(p => p.mitt.lng)));
+  const d = platser.map(p => c.distanceTo(p.mitt)).sort((x, y) => x - y);
+  const karna = Math.max(1200, d.length ? d[Math.floor((d.length - 1) * 0.72)] : 1200) * 1.1;
+  const helaStaden = Math.max(karna, (d[d.length - 1] || karna) * 1.02 + 150);
+  const nivaer = [karna];
+  if (helaStaden > karna * 1.5) nivaer.push(Math.min(karna * 2.2, helaStaden));
+  if (helaStaden > nivaer[nivaer.length - 1] * 1.15) nivaer.push(helaStaden);
+  // Yttersta läget = hela staden, alltid samma utsnitt (alla platser), så att det inte avslöjar någon riktning
+  const alla = platser.length ? L.latLngBounds(platser.map(p => p.mitt)).pad(0.06) : c.toBounds(2 * helaStaden);
+  return { c, nivaer, alla };
+}
+
+/** Utsnittet för en plats. faktor = 1 är normal utzoomning. */
+function utsnitt(v, p, faktor) {
+  const ut = v.c.distanceTo(p.mitt) + Math.min(800, p.mitt.distanceTo(p.bounds.getNorthEast())) + 150;
+  const i = v.nivaer.findIndex(x => x * faktor >= ut);
+  if (i < 0 || (i === v.nivaer.length - 1 && v.nivaer.length > 1)) return v.alla;
+  return v.c.toBounds(2 * v.nivaer[i] * faktor);
+}
+function vyFor(p) { return utsnitt(R.vyer, p, { '15': 0.75, '14': 1, '13': 1.4 }[el('zoom').value] || 1); }
+
+function medd(text, klass) { const m = el('meddelande'); m.textContent = text; m.className = 'medd ' + (klass || ''); }
+
+function blinka() {
+  if (!R.form) return;
+  farga(R.form, ROD);
+  const form = R.form;
+  setTimeout(() => { if (R && R.form === form && !R.klar) farga(form, GUL); }, 700);
+}
+
+function valt(b, p) {
+  if (R.klar) return;
+  if (p === R.q) { b.classList.add('ratt'); lyckat(); return; }
+  b.classList.add('fel'); b.disabled = true; R.forsok++;
+  if (R.forsok < 2) { blinka(); medd('Inte riktigt – försök igen!', 'fel'); }
+  else {
+    [...el('alternativ').children].forEach(x => { if (x.dataset.namn === R.q.namn) x.classList.add('facit'); });
+    misslyckat();
+  }
+}
+
+function svaraText() {
+  if (!R || R.klar) return;
+  const s = el('svar').value;
+  if (!s.trim()) return;
+  const m = matcha(s, R.q);
+  if (m.ok) { lyckat(m.exakt ? '' : ` (stavas: ${R.q.namn})`); return; }
+  R.forsok++;
+  if (R.forsok < 2) {
+    blinka();
+    medd(`Inte riktigt – försök igen! Tips: börjar på ”${R.q.namn.charAt(0)}”`, 'fel');
+    el('svar').select();
+  } else misslyckat();
+}
+
+function kartKlick(e) {
+  if (!R || R.niva !== 'hitta' || R.klar || el('spel').classList.contains('dold')) return;
+  const d = avstand(R.q, e.latlng), ok = d <= grans(R.q);
+  L.circleMarker(e.latlng, { radius: 8, color: '#fff', weight: 2, fillColor: ok ? GRON : ROD, fillOpacity: 1, interactive: false }).addTo(formLager);
+  if (ok) { lyckat(); zoomaTill(R.q); return; }
+  R.forsok++;
+  if (R.forsok < 2) { medd(`Inte där – du var ${fmt(d)} fel. Försök igen!`, 'fel'); return; }
+  misslyckat(`Du var ${fmt(d)} fel. Här ligger ${R.q.namn}.`);
+  const b = L.latLngBounds(R.q.bounds.getSouthWest(), R.q.bounds.getNorthEast()).extend(e.latlng);
+  karta.fitBounds(b, Object.assign({ maxZoom: zoomGrans() }, padd()));
+}
+
+function lyckat(extra) {
+  R.klar = true;
+  const p = R.forsok === 0 ? 2 : 1;
+  R.poang += p;
+  if (R.form) farga(R.form, GRON); else R.form = ritaForm(R.q, GRON);
+  visaEtikett(R.q, 'ratt');
+  medd(`Rätt! +${p} poäng${extra || ''}`, 'ok');
+  registrera(R.forsok === 0);
+  avslutaFraga();
+}
+
+function misslyckat(text) {
+  R.klar = true;
+  if (R.form) farga(R.form, ROD); else R.form = ritaForm(R.q, ROD);
+  visaEtikett(R.q, 'fel');
+  medd(text || `Rätt svar: ${R.q.namn}`, 'fel');
+  registrera(false);
+  avslutaFraga();
+}
+
+function registrera(forsta) {
+  R.svar.push({ ratt: forsta, p: R.q });
+  if (forsta) R.q.ratt++; else R.q.fel++;
+  sparaStatistik(R.q);
+}
+
+function avslutaFraga() {
+  R.klarTid = Date.now();
+  el('poang').textContent = `Poäng: ${fmtP(R.poang)}`;
+  [...el('alternativ').children].forEach(b => { b.disabled = true; });
+  el('svar').disabled = true;
+  const n = el('nasta');
+  n.textContent = R.i + 1 < R.fragor.length ? 'Nästa fråga →' : 'Se resultat →';
+  n.classList.remove('dold');
+}
+
+function nasta() {
+  if (!R || !R.klar || Date.now() - (R.klarTid || 0) < 300) return;
+  R.i++;
+  if (R.i >= R.fragor.length) visaSlut(); else visaFraga();
+}
+
+/* ---------- SLUT ---------- */
+function visaSlut() {
+  if (R.vag) { visaSlutVag(); return; }
+  rensaKarta();
+  const max = R.fragor.length * 2, pr = Math.round(100 * R.poang / max);
+  el('slutpoang').textContent = `${R.poang} av ${max} poäng (${pr} %)`;
+  el('slutdetalj').textContent = `${R.svar.filter(s => s.ratt).length} av ${R.fragor.length} rätt på första försöket.`;
+  R.missade = R.svar.filter(s => !s.ratt).map(s => s.p);
+  el('ovaKnapp').classList.toggle('dold', !R.missade.length);
+  el('missadeRubrik').textContent = R.missade.length ? 'Missade – klicka för att se på kartan' : 'Alla rätt på första försöket! 🎉';
+  const box = el('missade'); box.innerHTML = '';
+  R.missade.forEach(p => {
+    const d = document.createElement('div');
+    d.className = 'studerapost'; d.textContent = p.namn;
+    d.onclick = () => { markeraPost(box, d); visaEnPlats(p); };
+    box.appendChild(d);
+  });
+  visa('slut');
+  if (R.missade.length) {
+    let b = null;
+    R.missade.forEach(p => { ritaForm(p, ROD); b = b ? b.extend(p.bounds) : L.latLngBounds(p.bounds.getSouthWest(), p.bounds.getNorthEast()); });
+    karta.fitBounds(b, Object.assign({ maxZoom: zoomGrans() }, padd()));
+  }
+}
+
+function ovaMissade() {
+  if (!R || !R.missade || !R.missade.length) return;
+  if (R.vag) startaVag(R.missade); else startaQuiz(R.missade);
+}
+
+/* ============================================================
+ * 🧭 HITTA VÄGEN
+ * Gatunätet byggs i förväg i kalkylarket. Kortaste vägen räknas ut med Dijkstras algoritm,
+ * bara med gatorna i quizet. Varje fråga håller sig inom ett område: bara områdets gator får
+ * användas, och start och mål hör till samma område.
+ * ============================================================ */
+const VAG = {
+  ALT: 12,          // antal gator att välja bland
+  ATKOMST: 40,      // gator inom så många meter från start/mål räknas som anslutna
+  FRI: 60,          // så här många meter på en gata vid start/mål får man gå utan att välja gatan
+  SVANG: 30,        // extra "kostnad" i meter för varje byte av gata (väljer den enklaste av lika långa vägar)
+  HORN_ATKOMST: 15, // ett gatuhörn ansluts bara till gator inom 15 m (själva korsningen)
+  HORN_MAX: 60,     // högst så här många slumpade gatuhörn används (per område) när frågorna skapas
+  MIN: 400, MAX: 2500,          // vägens längd i meter
+  MINGATOR: 2, MAXGATOR: 4,     // antal gator på den kortaste vägen
+  OMVAG: 1.6,       // vägen får vara högst 1,6 gånger fågelvägen (eller fågelvägen + 400 m)
+  TOL_PROCENT: 1.05, TOL_METER: 75, // full poäng: högst 5 % eller 75 m längre
+  HALV: 1.25        // halv poäng: högst 25 % längre
+};
+const NATCACHE = {};
+let NAT = null;
+const ALLT = () => true;
+
+function forberedNat(d) {
+  const lat0 = d.n.length ? d.n[0][0] : 59, lon0 = d.n.length ? d.n[0][1] : 18;
+  const kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
+  const xy = ll => [(ll[1] - lon0) * kx, (ll[0] - lat0) * ky];
+  const nodXY = d.n.map(xy);
+  const adj = d.n.map(() => []);
+  const kanter = d.e.map((r, i) => {
+    const g = r[0], a = r[1], b = r[2], p = r[3] || [];
+    const ll = [d.n[a]].concat(p, [d.n[b]]);
+    const pxy = ll.map(xy);
+    const cum = [0];
+    for (let j = 1; j < pxy.length; j++) cum.push(cum[j - 1] + Math.hypot(pxy[j][0] - pxy[j - 1][0], pxy[j][1] - pxy[j - 1][1]));
+    adj[a].push(i); if (b !== a) adj[b].push(i);
+    return { g, a, b, ll, xy: pxy, cum, len: cum[cum.length - 1], bbox: ruta(pxy) };
+  });
+  return { gator: d.gator, n: d.n, nodXY, kanter, adj, xy, acc: new Map(), pooler: {} };
+}
+function ruta(pts) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  pts.forEach(q => { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); });
+  return [x0, y0, x1, y1];
+}
+
+/** Vilka gator får användas? G = mängd med gatornas nummer i nätet (null = alla). Länkar utan gata (g < 0) är alltid tillåtna. */
+function okFor(G) { return G ? (g => g < 0 || G.has(g)) : ALLT; }
+
+/**
+ * Områdesgrupper. Med ett valt område blir det en grupp. Med hela staden blir det en grupp per område
+ * plus gruppen "utan område". Finns inga områden i staden blir det en enda grupp med alla gator.
+ */
+function vagGrupper(platser, gatorINat, omr, alleOmraden) {
+  const gatOmr = new Map();
+  platser.forEach(p => {
+    if (p.typ !== 'gata') return;
+    const n = norm(p.namn);
+    gatOmr.set(n, (gatOmr.get(n) || []).concat(p.omraden || []));
+  });
+  const omraden = omr ? [omr] : alleOmraden.concat(['']);
+  return omraden.map(o => {
+    const G = new Set();
+    gatorINat.forEach((namn, g) => {
+      const lista = gatOmr.get(norm(namn)) || [];
+      if (o ? lista.some(x => norm(x) === norm(o)) : !lista.length) G.add(g);
+    });
+    const start = platser.filter(p => (p.typ === 'torg' || p.typ === 'plats') &&
+      (o ? harOmrade(p, o) : !(p.omraden || []).length));
+    return { G, platser: start };
+  });
+}
+
+/** Platsens form i meter (samma koordinatsystem som gatunätet) */
+function platsForm(p) {
+  if (p._form && p._formNat === NAT) return p._form;
+  const g = p.g;
+  const f = g.k === 'N' ? { k: 'N', pt: NAT.xy(g.d) } : { k: g.k, delar: g.d.map(s => s.map(NAT.xy)) };
+  f.bbox = ruta(f.k === 'N' ? [f.pt] : [].concat(...f.delar));
+  p._form = f; p._formNat = NAT;
+  return f;
+}
+
+function platsAvst(f, P) {
+  if (f.k === 'N') return Math.hypot(P[0] - f.pt[0], P[1] - f.pt[1]);
+  if (f.k === 'P' && f.delar.some(r => inuti(P, r))) return 0;
+  let m = Infinity;
+  f.delar.forEach(s => {
+    for (let i = 0; i < s.length - 1; i++) m = Math.min(m, segDist(P, s[i], s[i + 1]));
+    if (f.k === 'P' && s.length > 2) m = Math.min(m, segDist(P, s[s.length - 1], s[0]));
+    if (s.length === 1) m = Math.min(m, Math.hypot(P[0] - s[0][0], P[1] - s[0][1]));
+  });
+  return m;
+}
+
+/**
+ * Hur man kommer från en plats ut i gatunätet: gatusträckor som går förbi inom 40 m (man kliver på
+ * mitt på sträckan) och korsningar inom 40 m. Korta bitar (högst 60 m) på en gata vid start/mål är
+ * "fria": man behöver inte välja den gatan.
+ */
+function atkomst(p) {
+  if (NAT.acc.has(p)) return NAT.acc.get(p);
+  const f = platsForm(p), M = p.horn ? VAG.HORN_ATKOMST : VAG.ATKOMST, bb = f.bbox;
+  const kantAcc = [], lankar = [];
+  NAT.kanter.forEach((E, ei) => {
+    if (E.g < 0) return;
+    if (E.bbox[0] > bb[2] + M || E.bbox[2] < bb[0] - M || E.bbox[1] > bb[3] + M || E.bbox[3] < bb[1] - M) return;
+    let bd = Infinity, bt = 0;
+    for (let j = 0; j < E.xy.length - 1; j++) {
+      const a = E.xy[j], b = E.xy[j + 1], sl = E.cum[j + 1] - E.cum[j], steg = Math.max(1, Math.ceil(sl / 6));
+      for (let s = 0; s <= steg; s++) {
+        const t = s / steg, P = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        const d = platsAvst(f, P);
+        if (d < bd) { bd = d; bt = E.cum[j] + sl * t; }
+      }
+    }
+    if (bd <= M) kantAcc.push({ e: ei, t: bt, d: bd });
+  });
+  kantAcc.forEach(a => {
+    const E = NAT.kanter[a.e];
+    lankar.push({ node: E.a, cost: a.d + a.t, g: a.t <= VAG.FRI ? -1 : E.g, e: a.e, fr: a.t, till: 0 });
+    lankar.push({ node: E.b, cost: a.d + E.len - a.t, g: E.len - a.t <= VAG.FRI ? -1 : E.g, e: a.e, fr: a.t, till: E.len });
+  });
+  NAT.nodXY.forEach((P, i) => {
+    if (P[0] < bb[0] - M || P[0] > bb[2] + M || P[1] < bb[1] - M || P[1] > bb[3] + M) return;
+    const d = platsAvst(f, P);
+    if (d <= M) lankar.push({ node: i, cost: d, g: -1, e: null });
+  });
+  const r = { kantAcc, lankar };
+  NAT.acc.set(p, r);
+  return r;
+}
+
+/**
+ * Dijkstra från platsens anslutningar. ok(g) säger vilka gator som får användas (g < 0 = länk utan gata).
+ * Varje byte av gata kostar VAG.SVANG extra meter i sökningen (men inte i den redovisade sträckan).
+ * Tillståndet är (korsning, gatan man kom på), nyckel = nod * 4096 + gata + 1.
+ */
+function dijkstra(kallor, ok) {
+  const best = new Map(), perNod = new Map();
+  const h = [];
+  const upp = (d, u) => {
+    h.push([d, u]); let i = h.length - 1;
+    while (i > 0) { const p = (i - 1) >> 1; if (h[p][0] <= h[i][0]) break; [h[p], h[i]] = [h[i], h[p]]; i = p; }
+  };
+  const ner = () => {
+    const top = h[0], sista = h.pop();
+    if (h.length) {
+      h[0] = sista; let i = 0;
+      for (;;) {
+        const l = 2 * i + 1, r = l + 1; let m = i;
+        if (l < h.length && h[l][0] < h[m][0]) m = l;
+        if (r < h.length && h[r][0] < h[m][0]) m = r;
+        if (m === i) break;
+        [h[m], h[i]] = [h[i], h[m]]; i = m;
+      }
+    }
+    return top;
+  };
+  const satt = (u, g, c, len, prev, e, kallIdx) => {
+    const k = u * 4096 + g + 1, o = best.get(k);
+    if (o && o.c <= c) return;
+    if (!o) { if (!perNod.has(u)) perNod.set(u, []); perNod.get(u).push(k); }
+    best.set(k, { c, len, u, g, prev, e, kall: kallIdx });
+    upp(c, k);
+  };
+  kallor.forEach((l, i) => { if (ok(l.g)) satt(l.node, l.g, l.cost, l.cost, -1, -1, i); });
+  while (h.length) {
+    const [c, k] = ner(), s = best.get(k);
+    if (c > s.c) continue;
+    for (const ei of NAT.adj[s.u]) {
+      const E = NAT.kanter[ei];
+      if (!ok(E.g)) continue;
+      const v = E.a === s.u ? E.b : E.a;
+      const straff = (s.g >= 0 && E.g >= 0 && E.g !== s.g) ? VAG.SVANG : 0;
+      satt(v, E.g >= 0 ? E.g : s.g, c + E.len + straff, s.len + E.len, k, ei, -1);
+    }
+  }
+  return { best, perNod, kallor };
+}
+
+function punktVid(E, t) {
+  let j = 0;
+  while (j < E.cum.length - 2 && E.cum[j + 1] < t) j++;
+  const sl = E.cum[j + 1] - E.cum[j], f = sl ? Math.max(0, Math.min(1, (t - E.cum[j]) / sl)) : 0;
+  const a = E.ll[j], b = E.ll[j + 1];
+  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+}
+
+/** Delen av en sträcka mellan t0 och t1 meter från dess början */
+function delLinje(E, t0, t1) {
+  if (t0 > t1) return delLinje(E, t1, t0).reverse();
+  const ut = [punktVid(E, t0)];
+  for (let j = 1; j < E.ll.length - 1; j++) if (E.cum[j] > t0 && E.cum[j] < t1) ut.push(E.ll[j]);
+  ut.push(punktVid(E, t1));
+  return ut;
+}
+function delAv(e, fr, till, g) { return { g, ll: delLinje(NAT.kanter[e], fr, till), len: Math.abs(till - fr) }; }
+
+/** Kortaste vägen till målet, givet en Dijkstra-körning från start. Null om det inte går. */
+function vagFran(dj, sA, tA, ok) {
+  let bast = Infinity, bastLen = 0, malLank = null, malNyckel = -1, direkt = null;
+  tA.lankar.forEach(l => {
+    if (!ok(l.g)) return;
+    (dj.perNod.get(l.node) || []).forEach(k => {
+      const s = dj.best.get(k);
+      const straff = (s.g >= 0 && l.g >= 0 && l.g !== s.g) ? VAG.SVANG : 0;
+      const c = s.c + l.cost + straff;
+      if (c < bast) { bast = c; bastLen = s.len + l.cost; malLank = l; malNyckel = k; direkt = null; }
+    });
+  });
+  // Start och mål vid samma sträcka: gå direkt längs den
+  sA.kantAcc.forEach(a => tA.kantAcc.forEach(b => {
+    if (a.e !== b.e) return;
+    const E = NAT.kanter[a.e], langs = Math.abs(a.t - b.t), g = langs <= VAG.FRI ? -1 : E.g;
+    if (!ok(g)) return;
+    const c = a.d + b.d + langs;
+    if (c < bast) { bast = c; bastLen = c; malLank = null; direkt = { e: a.e, fr: a.t, till: b.t, g }; }
+  }));
+  if (bast === Infinity) return null;
+  const delar = [];
+  if (direkt) delar.push(delAv(direkt.e, direkt.fr, direkt.till, direkt.g));
+  else {
+    // Bitarna samlas först baklänges (från målet mot start) och vänds på slutet
+    if (malLank.e !== null) delar.push(delAv(malLank.e, malLank.fr, malLank.till, malLank.g));
+    let s = dj.best.get(malNyckel);
+    while (s.prev >= 0) {
+      const E = NAT.kanter[s.e];
+      delar.push({ g: E.g, ll: E.a === s.u ? E.ll.slice() : E.ll.slice().reverse(), len: E.len });
+      s = dj.best.get(s.prev);
+    }
+    const sl = dj.kallor[s.kall];
+    if (sl && sl.e !== null) delar.push(delAv(sl.e, sl.till, sl.fr, sl.g));
+    delar.reverse(); // från start till mål
+    delar.forEach(x => x.ll.reverse());
+  }
+  const gator = [];
+  delar.forEach(x => { if (x.g >= 0 && x.len >= 1 && gator.indexOf(x.g) < 0) gator.push(x.g); });
+  return { len: bastLen, delar, gator };
+}
+function vagMellan(sA, tA, ok) { return vagFran(dijkstra(sA.lankar, ok), sA, tA, ok); }
+
+/** Alla par av torg/kända platser där den kortaste vägen (med tillåtna gator) är lagom lång och går via 2–4 gator */
+function skapaVagpool(platser, ok) {
+  const acc = platser.map(atkomst);
+  // Ansluten = någon av områdets gator går förbi inom 40 m (eller korsning med områdets gata)
+  const ansluten = acc.map(a => a.kantAcc.some(x => ok(NAT.kanter[x.e].g)) ||
+    a.lankar.some(l => l.e === null && NAT.adj[l.node].some(ei => NAT.kanter[ei].g >= 0 && ok(NAT.kanter[ei].g))));
+  const pool = [];
+  platser.forEach((s, i) => {
+    if (!acc[i].lankar.length || !ansluten[i]) return;
+    const dj = dijkstra(acc[i].lankar, ok);
+    for (let j = i + 1; j < platser.length; j++) {
+      const t = platser[j];
+      if (!acc[j].lankar.length || !ansluten[j] || norm(s.namn) === norm(t.namn)) continue;
+      const fagel = s.mitt.distanceTo(t.mitt);
+      if (fagel < 300) continue;
+      const v = vagFran(dj, acc[i], acc[j], ok);
+      if (!v || v.len < VAG.MIN || v.len > VAG.MAX) continue;
+      if (v.len > Math.max(VAG.OMVAG * fagel, fagel + 400)) continue;
+      if (v.gator.length < VAG.MINGATOR || v.gator.length > VAG.MAXGATOR) continue;
+      pool.push({ s, t });
+    }
+  });
+  return pool;
+}
+
+/** Välj frågor ur poolen så att samma plats inte kommer för ofta. Områdets gator (G) följer med frågan. */
+function valjVagfragor(pool, antal) {
+  const lista = blanda(pool.slice()), anv = new Map(), ut = [], tagna = new Set();
+  [2, Infinity].forEach(gr => {
+    lista.forEach((q, i) => {
+      if (ut.length >= antal || tagna.has(i)) return;
+      if ((anv.get(q.s) || 0) >= gr || (anv.get(q.t) || 0) >= gr) return;
+      tagna.add(i); anv.set(q.s, (anv.get(q.s) || 0) + 1); anv.set(q.t, (anv.get(q.t) || 0) + 1);
+      ut.push(Math.random() < 0.5 ? { s: q.s, t: q.t, G: q.G } : { s: q.t, t: q.s, G: q.G });
+    });
+  });
+  return ut;
+}
+
+/** Alternativvägar: kortaste vägen när en av gatorna på den bästa vägen tas bort */
+function hittaAlternativ(sA, tA, opt, ok) {
+  const alt = [];
+  opt.gator.forEach(x => {
+    const v = vagMellan(sA, tA, g => g !== x && ok(g));
+    if (v && v.len <= opt.len * VAG.HALV) alt.push(v);
+  });
+  return alt;
+}
+
+/** 12 gator att välja bland: rätt gator, gator på nästan lika korta vägar, närliggande gator och några slumpade.
+ *  G = områdets gator, så att alternativen inte hämtas från ett annat område. */
+function valjVagalternativ(opt, alt, S, T, G) {
+  const namnSett = new Set(), ut = [];
+  const lagg = g => {
+    const n = norm(NAT.gator[g]);
+    if (namnSett.has(n) || ut.indexOf(g) >= 0) return false;
+    namnSett.add(n); ut.push(g); return true;
+  };
+  opt.gator.forEach(lagg);
+  const altGator = [];
+  alt.forEach(v => v.gator.forEach(g => { if (altGator.indexOf(g) < 0) altGator.push(g); }));
+  blanda(altGator).forEach(g => { if (ut.length < VAG.ALT - 2) lagg(g); });
+  const avst = new Map();
+  NAT.kanter.forEach(E => {
+    if (E.g < 0 || (G && !G.has(E.g))) return;
+    let m = avst.has(E.g) ? avst.get(E.g) : Infinity;
+    E.xy.forEach(P => { const d = segDist(P, S, T); if (d < m) m = d; });
+    avst.set(E.g, m);
+  });
+  const ovriga = [...avst.keys()].filter(g => ut.indexOf(g) < 0);
+  const nara = ovriga.slice().sort((a, b) => avst.get(a) - avst.get(b));
+  const antalNara = Math.ceil((VAG.ALT - ut.length) * 0.7);
+  let k = 0;
+  for (const g of nara) { if (k >= antalNara) break; if (lagg(g)) k++; }
+  for (const g of blanda(ovriga)) { if (ut.length >= VAG.ALT) break; lagg(g); }
+  return blanda(ut);
+}
+
+/** Rättning: kortaste vägen med elevens gator jämförs med den kortaste möjliga */
+function bedomVag(valda, sA, tA, opt) {
+  const S = new Set(valda);
+  const v = vagMellan(sA, tA, g => g < 0 || S.has(g));
+  const tol = Math.max(opt.len * VAG.TOL_PROCENT, opt.len + VAG.TOL_METER);
+  if (!v) return { poang: 0, vag: null, extra: [], tol };
+  const extra = valda.filter(g => v.gator.indexOf(g) < 0);
+  let poang = 0;
+  if (v.len <= tol && !extra.length) poang = 1;
+  else if (v.len <= opt.len * VAG.HALV && extra.length <= 1) poang = 0.5;
+  return { poang, vag: v, extra, tol };
+}
+
+/** Gatuhörn: korsningar där minst två av områdets gator möts. Ett hörn per gatupar, högst max stycken, slumpade. */
+function skapaHorn(max, G) {
+  const sett = new Set(), ut = [];
+  blanda(NAT.n.map((ll, i) => i)).forEach(i => {
+    if (ut.length >= max) return;
+    const gator = [];
+    NAT.adj[i].forEach(ei => { const g = NAT.kanter[ei].g; if (g >= 0 && (!G || G.has(g)) && gator.indexOf(g) < 0) gator.push(g); });
+    if (gator.length < 2) return;
+    const namn = gator.map(g => NAT.gator[g]).sort((a, b) => a.localeCompare(b, 'sv'));
+    if (norm(namn[0]) === norm(namn[1])) return;
+    const par = norm(namn[0]) + '/' + norm(namn[1]);
+    if (sett.has(par)) return;
+    sett.add(par);
+    ut.push({ namn: namn[0] + '/' + namn[1], typ: 'horn', horn: true, g: { k: 'N', d: NAT.n[i] } });
+  });
+  return ut;
+}
+
+/** Med gatuhörn: ungefär hälften av frågorna har ett hörn som start eller mål */
+function valjBlandat(delad, antal) {
+  const nH = Math.min(delad.horn.length, Math.round(antal / 2));
+  let ut = valjVagfragor(delad.horn, nH);
+  ut = ut.concat(valjVagfragor(delad.platser, antal - ut.length));
+  if (ut.length < antal) { // för få par med bara platser: fyll på med fler hörnfrågor
+    const par = q => [q.s.namn, q.t.namn].sort().join('|');
+    const tagna = new Set(ut.map(par));
+    ut = ut.concat(valjVagfragor(delad.horn.filter(q => !tagna.has(par(q))), antal - ut.length));
+  }
+  return blanda(ut);
+}
+
+/** Vilken facitväg (kortaste eller godkänd alternativ) liknar elevens val mest? */
+function jamforFacit(valda, facitVagar) {
+  let bast = null;
+  facitVagar.forEach(r => {
+    const ratt = r.gator.filter(g => valda.indexOf(g) >= 0);
+    const saknas = r.gator.filter(g => valda.indexOf(g) < 0);
+    if (!bast || ratt.length > bast.ratt.length || (ratt.length === bast.ratt.length && saknas.length < bast.saknas.length)) {
+      bast = { vag: r, ratt, saknas };
+    }
+  });
+  return bast;
+}
+function vagNyckel(v) { return v.gator.slice().sort((a, b) => a - b).join(','); }
+function godkandaAlternativ(opt, alt, tol) {
+  const sett = new Set([vagNyckel(opt)]), ut = [];
+  alt.filter(v => v.len <= tol).sort((a, b) => a.len - b.len).forEach(v => {
+    const k = vagNyckel(v); if (sett.has(k)) return; sett.add(k); ut.push(v);
+  });
+  return ut;
+}
+
+function fmtP(p) { return String(p).replace('.', ','); }
+function fmtM(d) { return (Math.round(d / 10) * 10).toLocaleString('sv-SE') + ' m'; }
+function promenad(d) { return Math.max(1, Math.round(d / 80)); } // ca 4,8 km/h
+function gatlista(v) { return v.gator.map(g => esc(NAT.gator[g])).join(' → '); }
+
+async function laddaNat(stad) {
+  if (NATCACHE[stad]) return NATCACHE[stad];
+  const r = await server('hamtaGatunat', stad);
+  if (!r || !r.data) return null;
+  NATCACHE[stad] = forberedNat(JSON.parse(r.data));
+  return NATCACHE[stad];
+}
+
+async function startaVag(lista) {
+  const stad = lista && R ? R.stad : el('stad').value;
+  const omrade = lista && R ? R.omrade : valtOmrade();
+  const knapp = el('startknapp');
+  if (knapp.disabled) return;
+  const felmedd = t => { rensaKarta(); visa('start'); el('startfel').textContent = t; };
+  el('startfel').textContent = '';
+  knapp.disabled = true; // hindrar dubbelklick medan gatunätet hämtas
+  try {
+    if (!NATCACHE[stad]) el('info').textContent = 'Läser gatunätet…';
+    const nat = await laddaNat(stad);
+    if (!nat) { felmedd(`Hitta vägen finns inte för ${stad} ännu. Välj en annan stad eller nivå.`); return; }
+    NAT = nat;
+    let fragor;
+    if (lista) fragor = blanda(lista.slice());
+    else {
+      const medHorn = valdVagstart() === 'horn';
+      lagra('kartquiz_vagstart', medHorn ? 'horn' : 'platser');
+      sparaOmradesval();
+      const k = (medHorn ? 'horn' : 'platser') + '|' + omrade;
+      if (!NAT.pooler[k]) {
+        el('info').textContent = 'Letar efter lämpliga start och mål…';
+        await new Promise(r => setTimeout(r, 30));
+        const pool = [];
+        vagGrupper(ALLA.filter(p => p.stad === stad), NAT.gator, omrade, omradenI(stad)).forEach(gr => {
+          if (gr.G.size < 2) return;
+          let platser = gr.platser.slice();
+          if (medHorn) platser = platser.concat(skapaHorn(VAG.HORN_MAX, gr.G).map(h => { berakna(h); return h; }));
+          skapaVagpool(platser, okFor(gr.G)).forEach(q => { q.G = gr.G; pool.push(q); });
+        });
+        NAT.pooler[k] = { platser: pool.filter(q => !q.s.horn && !q.t.horn), horn: pool.filter(q => q.s.horn || q.t.horn) };
+      }
+      const delad = NAT.pooler[k], totalt = delad.platser.length + delad.horn.length;
+      if (!totalt) {
+        felmedd(`Hittade inga lämpliga par av start och mål i ${omrade || stad}.` + (medHorn ? '' : ' Prova också ”Även gatuhörn”.'));
+        return;
+      }
+      const antalVal = el('antal').value;
+      const antal = antalVal === 'alla' ? totalt : Math.min(totalt, Number(antalVal));
+      fragor = medHorn ? valjBlandat(delad, antal) : valjVagfragor(delad.platser, antal);
+    }
+    R = { stad, omrade, niva: 'vag', vag: true, fragor, i: 0, poang: 0, svar: [] };
+    visa('spel');
+    visaFraga();
+  } catch (e) { felmedd(e.message); }
+  finally { el('info').textContent = ''; knapp.disabled = false; }
+}
+
+function visaVagFraga() {
+  rensaKarta();
+  const q = R.fragor[R.i];
+  const ok = okFor(q.G);
+  const sA = atkomst(q.s), tA = atkomst(q.t);
+  const opt = vagMellan(sA, tA, ok);
+  Object.assign(R, { q, klar: false, sA, tA, opt, alt: opt ? hittaAlternativ(sA, tA, opt, ok) : [] });
+  el('progress').textContent = `Fråga ${R.i + 1} av ${R.fragor.length}`;
+  el('poang').textContent = `Poäng: ${fmtP(R.poang)}`;
+  medd('', '');
+  ['nasta', 'alternativ', 'textruta'].forEach(id => el(id).classList.add('dold'));
+  el('vagfacit').innerHTML = '';
+  el('fraga').innerHTML = `Ta dig från ${platsText(q.s)} till ${platsText(q.t)} med gatorna i quizet.` +
+    `<div class="liten">Kryssa för de gator som tillsammans ger den kortaste vägen. Ordningen spelar ingen roll.</div>`;
+  ritaForm(q.s, GUL); ritaForm(q.t, GUL); ritaFlaggor(q);
+  const b = L.latLngBounds(q.s.bounds.getSouthWest(), q.s.bounds.getNorthEast()).extend(q.t.bounds);
+  passaOchPlacera(b.pad(0.2), 16);
+
+  if (!opt) { // ska inte hända, men om gatunätet har ändrats
+    el('vagval').classList.add('dold');
+    medd('Den här frågan gick inte att räkna ut. Gå vidare till nästa.', 'fel');
+    R.klar = true; R.svar.push({ q, poang: 0, hoppad: true });
+    avslutaFraga();
+    return;
+  }
+  const S = NAT.xy([q.s.mitt.lat, q.s.mitt.lng]), T = NAT.xy([q.t.mitt.lat, q.t.mitt.lng]);
+  el('vaglista').innerHTML = valjVagalternativ(opt, R.alt, S, T, q.G)
+    .map(g => `<label class="val" data-g="${g}"><input type="checkbox" value="${g}"> ${esc(NAT.gator[g])}</label>`).join('');
+  el('vagval').classList.remove('dold');
+  el('ratta').classList.remove('dold');
+}
+
+function valdVagstart() { return document.querySelector('input[name=vagstart]:checked').value; }
+function platsText(p) { return (p.horn ? 'hörnet ' : '') + '<b>' + esc(p.namn) + '</b>'; }
+
+/** Start- och målskylt placeras på den sida som vetter bort från den andra punkten,
+ *  så att området mellan start och mål (där de möjliga gatorna ligger) blir fritt. */
+function ritaFlaggor(q) {
+  const bort = (fran, till) => () => {
+    const a = karta.latLngToContainerPoint(fran.mitt), b = karta.latLngToContainerPoint(till.mitt);
+    return Math.atan2(a.y - b.y, a.x - b.x);
+  };
+  laggSkylt(q.s.mitt, '⚑ ' + q.s.namn, 'start', bort(q.s, q.t));
+  laggSkylt(q.t.mitt, '🏁 ' + q.t.namn, 'mal', bort(q.t, q.s));
+  SKYLT_HINDER.push([q.s.mitt, q.t.mitt]);
+  placeraSkyltar();
+}
+
+/** Extra marginal runt kartutsnittet så att skyltarna får plats */
+function paddVag() { return window.innerWidth > 800 ? { padding: [110, 110] } : { padding: [45, 45] }; }
+function passaOchPlacera(b, maxZoom) {
+  karta.fitBounds(b, Object.assign({ maxZoom: maxZoom }, paddVag()));
+  setTimeout(placeraSkyltar, 350); // om skalan inte ändras kommer ingen zoomend
+}
+
+function rattaVag() {
+  if (!R || !R.vag || R.klar || !R.opt) return;
+  const valda = [...el('vaglista').querySelectorAll('input:checked')].map(i => Number(i.value));
+  if (!valda.length) { medd('Kryssa för minst en gata.', 'fel'); return; }
+  const opt = R.opt, b = bedomVag(valda, R.sA, R.tA, opt), v = b.vag;
+  R.klar = true;
+  R.poang += b.poang;
+  R.svar.push({ q: R.q, poang: b.poang });
+
+  // Facitvägar: den kortaste och de godkända alternativen. Elevens val jämförs med den som liknar mest.
+  const godk = godkandaAlternativ(opt, R.alt, b.tol);
+  const facitVagar = [opt].concat(godk);
+  const facitGator = new Set([].concat(...facitVagar.map(x => x.gator)));
+  const jmf = jamforFacit(valda, facitVagar);
+  const namnLista = lista => lista.map(g => NAT.gator[g]).join(', ');
+
+  const rader = [];
+  if (!v) rader.push('Gatorna du valt når inte hela vägen från start till mål.');
+  else {
+    const diff = v.len - opt.len;
+    rader.push(diff < 5 ? `Din väg: ${fmtM(v.len)} – lika kort som den kortaste.`
+      : `Din väg: ${fmtM(v.len)}, ${fmtM(diff)} längre än den kortaste (${Math.round(100 * diff / opt.len)} %).`);
+  }
+  if (b.poang < 1) {
+    let t = `Du hade ${jmf.ratt.length} av ${jmf.vag.gator.length} gator rätt` + (jmf.ratt.length ? ` (${namnLista(jmf.ratt)}).` : '.');
+    if (jmf.saknas.length) t += ` Saknades: ${namnLista(jmf.saknas)}.`;
+    rader.push(t);
+  }
+  const onodiga = valda.filter(g => !facitGator.has(g) && !(v && b.poang > 0 && v.gator.indexOf(g) >= 0));
+  if (onodiga.length) rader.push((onodiga.length === 1 ? 'Den här gatan behövdes inte: ' : 'De här gatorna behövdes inte: ') + namnLista(onodiga) + '.');
+  medd(b.poang === 1 ? 'Rätt! +1 poäng' : b.poang === 0.5 ? 'Nästan! +½ poäng' : 'Inte rätt – 0 poäng',
+    b.poang === 1 ? 'ok' : b.poang === 0.5 ? 'halv' : 'fel');
+
+  // Grönt = ingår i facit, orange = gav poäng men ingår inte i facit,
+  // rött = behövdes inte, grön ram = behövdes men var inte ikryssad
+  const valdaSet = new Set(valda);
+  el('vaglista').querySelectorAll('label').forEach(l => {
+    const g = Number(l.dataset.g);
+    l.querySelector('input').disabled = true;
+    if (valdaSet.has(g)) {
+      if (facitGator.has(g)) l.classList.add('ratt');
+      else if (v && b.poang > 0 && v.gator.indexOf(g) >= 0) l.classList.add('orange');
+      else l.classList.add('fel');
+    } else if (jmf.vag.gator.indexOf(g) >= 0) l.classList.add('facit');
+  });
+  el('ratta').classList.add('dold');
+
+  el('vagfacit').innerHTML = rader.map(r => `<div>${esc(r)}</div>`).join('') +
+    `<div><b>Kortaste vägen:</b> ${gatlista(opt)} · ${fmtM(opt.len)} (ca ${promenad(opt.len)} min promenad)</div>` +
+    (godk.length ? `<div><b>Också godkänt:</b> ${godk.map(x => gatlista(x) + ' (' + fmtM(x.len) + ')').join('; ')}</div>` : '');
+
+  // Facit på kartan: kortaste vägen i grönt, elevens väg i orange
+  ritaVag(opt, GRON, 11);
+  if (v && (vagNyckel(v) !== vagNyckel(opt) || Math.abs(v.len - opt.len) > 1)) ritaVag(v, ORANGE, 5, true);
+  if (!v) valda.forEach(g => NAT.kanter.forEach(E => {
+    if (E.g === g) L.polyline(E.ll, { color: ORANGE, weight: 5, opacity: .9, dashArray: '8 7', interactive: false }).addTo(formLager);
+  }));
+  if (v) v.delar.forEach(d => { if (d.ll.length >= 2) SKYLT_HINDER.push(d.ll); });
+  etiketterVag(opt);
+  passaVag(R.q, [opt].concat(v ? [v] : []));
+  avslutaFraga();
+}
+
+function ritaVag(v, farg, bredd, streckad) {
+  v.delar.forEach(d => {
+    if (d.ll.length < 2) return;
+    L.polyline(d.ll, { color: '#1d2433', weight: bredd + 5, opacity: .25, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(formLager);
+    L.polyline(d.ll, { color: farg, weight: bredd, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false,
+      dashArray: streckad ? '10 8' : null }).addTo(formLager);
+  });
+}
+
+/** Gatunamnen: en skylt per gata, med linje till mitten av gatans längsta bit på vägen.
+ *  Skyltarna läggs vinkelrätt ut från vägen, växelvis åt höger och vänster, och vägen räknas som hinder. */
+function etiketterVag(v) {
+  const langst = new Map();
+  v.delar.forEach(d => { if (d.g >= 0 && d.len >= 1 && (!langst.has(d.g) || d.len > langst.get(d.g).len)) langst.set(d.g, d); });
+  let i = 0;
+  langst.forEach((d, g) => {
+    const sida = (i++ % 2) ? 1 : -1, ll = d.ll;
+    laggSkylt(mittPaLinje(ll), NAT.gator[g], 'gata', () => {
+      const a = karta.latLngToContainerPoint(ll[0]), b = karta.latLngToContainerPoint(ll[ll.length - 1]);
+      return Math.atan2(b.y - a.y, b.x - a.x) + sida * Math.PI / 2;
+    });
+  });
+  v.delar.forEach(d => { if (d.ll.length >= 2) SKYLT_HINDER.push(d.ll); });
+  placeraSkyltar();
+}
+
+function mittPaLinje(ll) {
+  const k = Math.cos(ll[0][0] * Math.PI / 180);
+  const seg = [];
+  let tot = 0;
+  for (let i = 1; i < ll.length; i++) { const s = Math.hypot(ll[i][0] - ll[i - 1][0], (ll[i][1] - ll[i - 1][1]) * k); seg.push(s); tot += s; }
+  let kvar = tot / 2;
+  for (let i = 0; i < seg.length; i++) {
+    if (kvar <= seg[i]) { const f = seg[i] ? kvar / seg[i] : 0; return [ll[i][0] + (ll[i + 1][0] - ll[i][0]) * f, ll[i][1] + (ll[i + 1][1] - ll[i][1]) * f]; }
+    kvar -= seg[i];
+  }
+  return ll[ll.length - 1];
+}
+
+function passaVag(q, vagar) {
+  const b = L.latLngBounds(q.s.bounds.getSouthWest(), q.s.bounds.getNorthEast()).extend(q.t.bounds);
+  vagar.forEach(v => v.delar.forEach(d => d.ll.forEach(p => b.extend(p))));
+  passaOchPlacera(b, 17);
+}
+
+/** Visar en fråga med facit (används i listan på resultatsidan) */
+function visaVagFacitKarta(q) {
+  rensaKarta();
+  const opt = vagMellan(atkomst(q.s), atkomst(q.t), okFor(q.G));
+  ritaForm(q.s, GUL); ritaForm(q.t, GUL); ritaFlaggor(q);
+  if (!opt) return;
+  ritaVag(opt, GRON, 11);
+  etiketterVag(opt);
+  passaVag(q, [opt]);
+  el('slutdetalj').innerHTML = `<b>${esc(q.s.namn)} → ${esc(q.t.namn)}:</b> ${gatlista(opt)} · ${fmtM(opt.len)} (ca ${promenad(opt.len)} min promenad)`;
+}
+
+function visaSlutVag() {
+  rensaKarta();
+  const n = R.fragor.length, pr = n ? Math.round(100 * R.poang / n) : 0;
+  el('slutpoang').textContent = `${fmtP(R.poang)} av ${n} poäng (${pr} %)`;
+  el('slutdetalj').textContent = `${R.svar.filter(s => s.poang === 1).length} av ${n} med full poäng.`;
+  R.missade = R.svar.filter(s => s.poang < 1 && !s.hoppad).map(s => s.q);
+  el('ovaKnapp').classList.toggle('dold', !R.missade.length);
+  el('missadeRubrik').textContent = R.missade.length ? 'Inte full poäng – klicka för att se den kortaste vägen' : 'Full poäng på alla! 🎉';
+  const box = el('missade'); box.innerHTML = '';
+  R.missade.forEach(q => {
+    const d = document.createElement('div');
+    d.className = 'studerapost'; d.textContent = `${q.s.namn} → ${q.t.namn}`;
+    d.onclick = () => { markeraPost(box, d); visaVagFacitKarta(q); };
+    box.appendChild(d);
+  });
+  visa('slut');
+}
+
+/* ---------- STUDERA ---------- */
+function studeraPool() {
+  const typer = valdaTyper();
+  return platserIValet().filter(p => typer.includes(p.typ)).sort((a, b) => a.namn.localeCompare(b.namn, 'sv'));
+}
+function startaStudera() {
+  if (!studeraPool().length) { el('startfel').textContent = 'Välj minst en kategori som har platser.'; return; }
+  el('sok').value = '';
+  visa('studera');
+  ritaStuderaLista();
+  visaAllaStudera();
+}
+function ritaStuderaLista() {
+  const q = norm(el('sok').value), box = el('studeralista'), pool = studeraPool();
+  box.innerHTML = '';
+  TYPER.forEach(t => {
+    const lista = pool.filter(p => p.typ === t && (!q || norm(p.namn).includes(q)));
+    if (!lista.length) return;
+    const h = document.createElement('div'); h.className = 'grupprubrik'; h.textContent = TYPNAMN[t]; box.appendChild(h);
+    lista.forEach(p => {
+      const d = document.createElement('div');
+      d.className = 'studerapost'; d.textContent = p.namn; d.dataset.rad = p.rad;
+      d.onclick = () => { markeraPost(box, d); visaEnPlats(p); };
+      box.appendChild(d);
+    });
+  });
+}
+function markeraPost(box, d) { [...box.querySelectorAll('.studerapost')].forEach(x => x.classList.toggle('aktiv', x === d)); }
+function visaEnPlats(p) { rensaKarta(); ritaForm(p, GUL); visaEtikett(p, ''); zoomaTill(p); }
+function visaAllaStudera() {
+  rensaKarta();
+  const pool = studeraPool();
+  if (!pool.length) return;
+  let b = null;
+  pool.forEach(p => {
+    const f = ritaForm(p, GUL, true);
+    f.bindTooltip(esc(p.namn), { sticky: true, className: 'etikett' });
+    f.on('click', () => {
+      const d = el('studeralista').querySelector(`[data-rad="${p.rad}"]`);
+      if (d) { markeraPost(el('studeralista'), d); d.scrollIntoView({ block: 'nearest' }); }
+      visaEnPlats(p);
+    });
+    b = b ? b.extend(p.bounds) : L.latLngBounds(p.bounds.getSouthWest(), p.bounds.getNorthEast());
+  });
+  karta.fitBounds(b, padd());
+}
+
+/* ---------- STAVNINGSKONTROLL ---------- */
+function norm(s) {
+  return String(s || '').toLowerCase().normalize('NFC')
+    .replace(/[éèëê]/g, 'e').replace(/ü/g, 'u').replace(/[áà]/g, 'a')
+    .replace(/[-–—_.,:;'’"!?()]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function lev(a, b) {
+  const m = a.length, n = b.length;
+  if (!m) return n; if (!n) return m;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    const cur = [i];
+    for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[n];
+}
+function tolerans(n) { return n <= 4 ? 0 : n <= 7 ? 1 : n <= 12 ? 2 : 3; }
+function matcha(svar, p) {
+  const s = norm(svar).replace(/ /g, '');
+  const mal = [p.namn].concat(p.varianter || []);
+  for (const m of mal) if (s === norm(m).replace(/ /g, '')) return { ok: true, exakt: true };
+  for (const m of mal) {
+    const n = norm(m).replace(/ /g, '');
+    if (lev(s, n) <= tolerans(n.length)) return { ok: true, exakt: false };
+  }
+  return { ok: false };
+}
+
+/* ============================================================
+ * 🎓 ELEVTÄVLINGAR
+ * Tävlingarna och resultaten finns i kalkylarket (Elev_server.gs). Allt som hör hit börjar med et.
+ * ============================================================ */
+(function () {
+  const PANELER = ['start', 'spel', 'slut', 'studera'];
+  const ETNIVA = { latt: 'Lätt – 4 alternativ', medel: 'Medel – 10 alternativ', svar: 'Svår – skriv själv', hitta: 'Hitta på kartan' };
+  const NAMNRAD = '<div class="liten" style="margin-top:4px">Skriv förnamn eller smeknamn, inte hela namnet.</div>';
+  let F = null;            /* skapa-formulärets val */
+  let T = null;            /* pågående spel */
+  let toppTimer = null, visasTopp = 0;
+
+  /* ---------- hjälp ---------- */
+  const felText = e => String((e && e.message) || e).replace(/^(Error|Exception):\s*/, '');
+  const tidText = s => { const m = Math.floor(s / 60), r = (s - m * 60).toFixed(1).replace('.', ','); return m ? m + ':' + (s - m * 60 < 10 ? '0' : '') + r : r + ' s'; };
+  const platsFor = f => nyckel({ stad: f.s, typ: f.t, namn: f.n });
+  let minId = hamta('kq_elev_id');
+  if (!minId) { minId = 'e' + Math.random().toString(36).slice(2, 11) + Date.now().toString(36); lagra('kq_elev_id', minId); }
+  const sparat = kod => { try { return JSON.parse(hamta('kq_elev_' + kod) || 'null'); } catch (e) { return null; } };
+  const lankTill = kod => location.origin + location.pathname.replace(/index\.html$/, '') + '?tavla=' + kod;
+
+  /** Visar en av panelerna här, eller null för att gå tillbaka till träningssidan */
+  function etVisa(id) {
+    ['etSpel', 'etSlut'].forEach(x => el(x).classList.toggle('dold', x !== id));
+    if (!id) { el('etSloja').classList.add('dold'); return; }
+    PANELER.forEach(x => el(x).classList.add('dold'));
+    document.body.classList.add('dockad');
+    karta.invalidateSize(false);
+  }
+  function tillbaka() {
+    clearInterval(T && T.timer); T = null; stoppaTopp();
+    etVisa(null);
+    tillStart();
+    flik('trana');
+  }
+
+  /* ---------- startsidan ---------- */
+  function byggStart() {
+    const flikar = document.createElement('div');
+    flikar.className = 'et-flikar';
+    flikar.innerHTML = '<button data-f="trana">🏋️ Träna</button><button data-f="skapa">🏆 Skapa tävling</button><button data-f="ga">🔑 Gå med med kod</button>';
+    el('start').insertBefore(flikar, el('startinnehall'));
+    const vy = document.createElement('div');
+    vy.id = 'etVy'; vy.className = 'dold';
+    el('start').appendChild(vy);
+    flikar.querySelectorAll('button').forEach(b => { b.onclick = () => flik(b.dataset.f); });
+    const kod = new URLSearchParams(location.search).get('tavla');
+    if (kod) { flik('ga'); el('etKodIn').value = kod.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); }
+    else flik('trana');
+  }
+
+  function flik(f) {
+    if (el('startknapp').disabled) return; /* Hitta vägen håller på att starta */
+    stoppaTopp();
+    document.querySelectorAll('.et-flikar button').forEach(b => b.classList.toggle('vald', b.dataset.f === f));
+    el('startinnehall').classList.toggle('dold', f !== 'trana');
+    el('etVy').classList.toggle('dold', f === 'trana');
+    if (f === 'trana') anvandNya();
+    if (f === 'skapa') { anvandNya(true); visaSkapa(); }
+    if (f === 'ga') visaGaMed();
+    el('start').scrollTop = 0;
+  }
+
+  /* ---------- skapa tävling ---------- */
+  function visaSkapa() {
+    if (!F) F = { stader: new Set([el('stad').value]), omr: {}, typer: new Set(TYPER), niva: 'latt', antal: 10, sjalv: false, valda: new Set(), sok: '', oppna: new Set() };
+    el('etVy').innerHTML = `
+      <div class="rad tva">
+        <div><label class="rubrik" for="etNamn">Ditt namn</label><input type="text" id="etNamn" maxlength="20" autocomplete="off" value="${esc(hamta('kartquiz_namn'))}" placeholder="t.ex. Anna">${NAMNRAD}</div>
+        <div><label class="rubrik" for="etTitel">Tävlingens namn</label><input type="text" id="etTitel" maxlength="50" autocomplete="off" placeholder="Valfritt"></div>
+      </div>
+      <div class="rad"><span class="rubrik">Städer</span><div id="etStader" class="valrad"></div><div id="etOmr"></div></div>
+      <div class="rad"><span class="rubrik">Vad ska ni tävla om?</span><div id="etTyper" class="valrad"></div></div>
+      <div class="rad"><label class="val"><input type="checkbox" id="etSjalv" ${F.sjalv ? 'checked' : ''}> ✔ Välj platser själv</label><div id="etLista"></div></div>
+      <div class="rad"><span class="rubrik">Nivå</span><div class="valrad" id="etNiva"></div></div>
+      <div class="rad"><span class="rubrik">Antal frågor</span><div class="valrad" id="etAntal"></div></div>
+      <div id="etInfo" class="liten"></div>
+      <div id="etFel" class="medd fel"></div>
+      <button class="knapp bred" id="etSkapa">Skapa tävling 🏆</button>
+      <p class="liten">Alla får samma frågor i samma ordning och två försök per fråga: 2 poäng på första försöket och 1 poäng på andra. Flest poäng vinner, och kortast tid avgör om det blir lika.</p>`;
+    el('etNiva').innerHTML = Object.keys(ETNIVA).map(k => `<label class="val"><input type="radio" name="etniva" value="${k}" ${F.niva === k ? 'checked' : ''}> ${ETNIVA[k]}</label>`).join('');
+    el('etAntal').innerHTML = [5, 10, 15, 20].map(n => `<label class="val"><input type="radio" name="etantal" value="${n}" ${F.antal === n ? 'checked' : ''}> ${n}</label>`).join('');
+    el('etNiva').onchange = e => { F.niva = e.target.value; };
+    el('etAntal').onchange = e => { F.antal = Number(e.target.value); ritaInfo(); };
+    el('etSjalv').onchange = e => { F.sjalv = e.target.checked; ritaLista(); ritaInfo(); };
+    el('etSkapa').onclick = skapa;
+    ritaStader(); ritaTyper(); ritaLista(); ritaInfo();
+  }
+
+  const alla = () => {
+    const sett = new Set();
+    return ALLA.filter(p => { const k = nyckel(p); if (sett.has(k)) return false; sett.add(k); return true; });
+  };
+  const iOmrade = () => alla().filter(p => F.stader.has(p.stad) && harOmrade(p, F.omr[p.stad] || ''));
+  const urval = () => iOmrade().filter(p => F.typer.has(p.typ));
+  const fragepool = () => F.sjalv ? urval().filter(p => F.valda.has(nyckel(p))) : urval();
+
+  function ritaStader() {
+    const stader = [...new Set(ALLA.map(p => p.stad))].sort((a, b) => a.localeCompare(b, 'sv'));
+    el('etStader').innerHTML = stader.map(s => `<label class="val"><input type="checkbox" value="${esc(s)}" ${F.stader.has(s) ? 'checked' : ''}> ${esc(s)}</label>`).join('');
+    el('etStader').onchange = e => {
+      if (e.target.checked) F.stader.add(e.target.value); else F.stader.delete(e.target.value);
+      ritaOmr(); ritaTyper(); ritaLista(); ritaInfo();
+    };
+    ritaOmr();
+  }
+  function ritaOmr() {
+    const med = [...F.stader].filter(s => omradenI(s).length);
+    el('etOmr').innerHTML = med.map(s => `<div style="margin-top:8px"><label class="rubrik">Område i ${esc(s)}</label>
+      <select data-stad="${esc(s)}"><option value="">Hela ${esc(s)}</option>${omradenI(s).map(o => `<option value="${esc(o)}" ${F.omr[s] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`).join('');
+    el('etOmr').onchange = e => { F.omr[e.target.dataset.stad] = e.target.value; ritaTyper(); ritaLista(); ritaInfo(); };
+  }
+  function ritaTyper() {
+    const bas = iOmrade();
+    el('etTyper').innerHTML = TYPER.map(t => {
+      const n = bas.filter(p => p.typ === t).length;
+      return `<label class="val ${n ? '' : 'av'}"><input type="checkbox" value="${t}" ${n && F.typer.has(t) ? 'checked' : ''} ${n ? '' : 'disabled'}> ${TYPNAMN[t]} (${n})</label>`;
+    }).join('');
+    el('etTyper').onchange = e => { if (e.target.checked) F.typer.add(e.target.value); else F.typer.delete(e.target.value); ritaLista(); ritaInfo(); };
+  }
+
+  /** Listan med kryss för enskilda platser, grupperad per stad och kategori */
+  function ritaLista() {
+    const box = el('etLista');
+    if (!F.sjalv) { box.innerHTML = ''; return; }
+    box.innerHTML = `<div class="et-lista"><input type="text" id="etSok" placeholder="Sök gata eller plats…" value="${esc(F.sok)}">
+      <div class="valrad" style="margin:8px 0"><button class="et-mini" id="etAllaPa">Markera alla som visas</button><button class="et-mini" id="etAllaAv">Avmarkera alla</button></div>
+      <div id="etGrupper"></div></div>`;
+    el('etSok').oninput = e => { F.sok = e.target.value; ritaGrupper(); };
+    el('etAllaPa').onclick = () => { visade().forEach(p => F.valda.add(nyckel(p))); ritaGrupper(); ritaInfo(); };
+    el('etAllaAv').onclick = () => { F.valda.clear(); ritaGrupper(); ritaInfo(); };
+    ritaGrupper();
+  }
+  const visade = () => { const q = norm(F.sok); return urval().filter(p => !q || norm(p.namn).includes(q)); };
+  function ritaGrupper() {
+    const grupper = new Map();
+    visade().forEach(p => { const g = p.stad + ' – ' + TYPNAMN[p.typ]; if (!grupper.has(g)) grupper.set(g, []); grupper.get(g).push(p); });
+    const box = el('etGrupper');
+    if (!grupper.size) { box.innerHTML = '<div class="liten">Inga platser att visa.</div>'; return; }
+    box.innerHTML = [...grupper.keys()].sort((a, b) => a.localeCompare(b, 'sv')).map(g => {
+      const lista = grupper.get(g).sort((a, b) => a.namn.localeCompare(b.namn, 'sv'));
+      const n = lista.filter(p => F.valda.has(nyckel(p))).length;
+      return `<details data-g="${esc(g)}" ${F.sok.trim() || F.oppna.has(g) ? 'open' : ''}><summary>${esc(g)} <span class="liten">(<span class="etN">${n}</span> av ${lista.length})</span></summary>
+        <button class="et-mini" data-alla="1">Markera/avmarkera gruppen</button>
+        <div class="et-rutor">${lista.map(p => `<label><input type="checkbox" data-k="${esc(nyckel(p))}" ${F.valda.has(nyckel(p)) ? 'checked' : ''}> ${esc(p.namn)}</label>`).join('')}</div></details>`;
+    }).join('');
+    box.querySelectorAll('details').forEach(d => {
+      const rutor = [...d.querySelectorAll('input')];
+      const rakna = () => { d.querySelector('.etN').textContent = rutor.filter(r => r.checked).length; ritaInfo(); };
+      const satt = r => { if (r.checked) F.valda.add(r.dataset.k); else F.valda.delete(r.dataset.k); };
+      d.addEventListener('toggle', () => { if (F.sok.trim()) return; if (d.open) F.oppna.add(d.dataset.g); else F.oppna.delete(d.dataset.g); });
+      rutor.forEach(r => { r.onchange = () => { satt(r); rakna(); }; });
+      d.querySelector('[data-alla]').onclick = () => { const pa = !rutor.every(r => r.checked); rutor.forEach(r => { r.checked = pa; satt(r); }); rakna(); };
+    });
+  }
+  function ritaInfo() {
+    const n = fragepool().length;
+    el('etInfo').textContent = n < 3 ? `${n} ${F.sjalv ? 'valda ' : ''}platser. Det behövs minst 3.`
+      : n <= F.antal ? `${n} ${F.sjalv ? 'valda ' : ''}platser. Alla kommer med, så det blir ${n} frågor.`
+      : `${F.antal} frågor slumpas fram bland ${n} ${F.sjalv ? 'valda ' : ''}platser.`;
+  }
+
+  /** Slumpar frågor, jämnt fördelade mellan städerna */
+  function slumpaFragor(pool, antal) {
+    const perStad = [...new Set(pool.map(p => p.stad))].map(s => blanda(pool.filter(p => p.stad === s)));
+    blanda(perStad);
+    const ut = [];
+    while (ut.length < antal && perStad.some(l => l.length)) perStad.forEach(l => { if (l.length && ut.length < antal) ut.push(l.pop()); });
+    return blanda(ut);
+  }
+
+  async function skapa() {
+    const namn = el('etNamn').value.trim(), pool = fragepool(), fel = el('etFel');
+    fel.textContent = '';
+    if (!namn) { fel.textContent = 'Skriv ditt namn.'; el('etNamn').focus(); return; }
+    if (pool.length < 3) { fel.textContent = 'Välj minst 3 platser.'; return; }
+    lagra('kartquiz_namn', namn);
+    const altAntal = ALTERNATIV[F.niva] || 0, bas = iOmrade();
+    const fragor = slumpaFragor(pool, F.antal).map(p => {
+      const f = { n: p.namn, t: p.typ, s: p.stad };
+      if (altAntal) { /* samma regler för svarsalternativ som i träningsläget */
+        R = { iStad: bas.filter(x => x.stad === p.stad), helaStaden: ALLA.filter(x => x.stad === p.stad) };
+        try { f.a = valjAlternativ(p, altAntal, F.niva === 'medel').map(x => x.namn); } finally { R = null; }
+      }
+      return f;
+    });
+    const omraden = {};
+    F.stader.forEach(s => { if (F.omr[s]) omraden[s] = F.omr[s]; });
+    const knapp = el('etSkapa');
+    knapp.disabled = true; knapp.textContent = 'Skapar…';
+    const flikar = document.querySelectorAll('.et-flikar button');
+    flikar.forEach(b => { b.disabled = true; }); /* så att koden inte försvinner om man byter flik medan den skapas */
+    try {
+      const r = await server('elevSkapa', { namn, titel: el('etTitel').value, niva: F.niva, omraden, fragor });
+      visaSkapad(r.kod, namn);
+    } catch (e) {
+      knapp.disabled = false; knapp.textContent = 'Skapa tävling 🏆';
+      fel.textContent = felText(e);
+    } finally { flikar.forEach(b => { b.disabled = false; }); }
+  }
+
+  function visaSkapad(kod, namn) {
+    el('etVy').innerHTML = `
+      <h2 style="margin-top:14px;text-align:center">Tävlingen är klar! 🎉</h2>
+      <div style="text-align:center">Ge koden till de andra. De väljer <b>🔑 Gå med med kod</b>.</div>
+      <div class="et-kod">${esc(kod)}</div>
+      <div style="text-align:center" class="liten">Eller dela länken:<br><span class="et-lank">${esc(lankTill(kod))}</span></div>
+      <button class="knapp bred" id="etSpelaSjalv" style="margin-top:14px">Spela själv ▶</button>
+      <div class="fel medd" id="etFel"></div>
+      <div id="etTopp"></div>`;
+    el('start').scrollTop = 0;
+    el('etSpelaSjalv').onclick = () => anslut(kod, namn);
+    foljTopp(kod, 'etTopp');
+  }
+
+  /* ---------- gå med ---------- */
+  function visaGaMed() {
+    el('etVy').innerHTML = `
+      <div class="rad"><label class="rubrik" for="etKodIn">Tävlingens kod (4 bokstäver)</label><input type="text" id="etKodIn" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+      <div class="rad"><label class="rubrik" for="etNamn">Ditt namn (syns på topplistan)</label><input type="text" id="etNamn" maxlength="20" autocomplete="off" value="${esc(hamta('kartquiz_namn'))}" placeholder="t.ex. Anna">${NAMNRAD}</div>
+      <div id="etFel" class="medd fel"></div>
+      <button class="knapp bred" id="etGa">Fortsätt ▶</button>`;
+    const ga = () => { if (!el('etGa').disabled) anslut(el('etKodIn').value, el('etNamn').value); };
+    el('etGa').onclick = ga;
+    el('etNamn').onkeydown = e => { if (e.key === 'Enter') ga(); };
+    el('etKodIn').onkeydown = e => { if (e.key === 'Enter') el('etNamn').focus(); };
+    setTimeout(() => { if (el('etKodIn')) (el('etKodIn').value ? el('etNamn') : el('etKodIn')).focus(); }, 60);
+  }
+
+  async function anslut(kod, namn) {
+    kod = String(kod || '').trim().toUpperCase(); namn = String(namn || '').trim();
+    const fel = el('etFel'), knapp = el('etVy').querySelector('button.knapp'), text = knapp.textContent;
+    fel.textContent = '';
+    if (kod.length !== 4) { fel.textContent = 'Skriv koden, fyra bokstäver.'; return; }
+    if (!namn) { fel.textContent = 'Skriv ditt namn.'; return; }
+    knapp.disabled = true; knapp.textContent = 'Hämtar tävlingen…';
+    try {
+      const t = await server('elevHamta', kod, minId, namn);
+      lagra('kartquiz_namn', namn);
+      await sakraPlatser(() => { const finns = new Set(ALLA.map(nyckel)); return t.fragor.some(f => !finns.has(platsFor(f))); });
+      if (!knapp.isConnected || el('etVy').classList.contains('dold')) return; /* spelaren har bytt flik under tiden */
+      visaInfor(t);
+    } catch (e) { knapp.disabled = false; knapp.textContent = text; fel.textContent = felText(e); }
+  }
+
+  function visaInfor(t) {
+    stoppaTopp();
+    const fore = t.redan ? null : sparat(t.kod);
+    const fortsatt = fore && (fore.i > 0 || fore.tid > 0);
+    const stader = [...new Set(t.fragor.map(f => f.s))].map(s => t.omraden[s] ? s + ' · ' + t.omraden[s] : s).join(', ');
+    el('etVy').innerHTML = `
+      <h2 style="margin:16px 0 4px;text-align:center">${esc(t.titel)}</h2>
+      <div style="text-align:center">${t.fragor.length} frågor · ${esc(ETNIVA[t.niva])}<br>${esc(stader)}</div>
+      <div class="et-ruta">${t.redan ? '<b>Du har redan spelat den här tävlingen.</b> Du kan spela igen för att träna, men bara första försöket räknas.'
+        : `${t.p > 1 ? 'Du har <b>två försök per fråga</b>: 2 poäng på första försöket och 1 poäng på andra.' : 'Du har <b>ett försök per fråga</b>.'} Flest poäng vinner, och kortast tid avgör om det blir lika. Klockan står still medan kartan laddas och mellan frågorna.${fortsatt ? '<br><b>Du fortsätter där du slutade.</b>' : ''}`}</div>
+      <button class="knapp bred" id="etStarta">${t.redan ? 'Träna på tävlingen ▶' : fortsatt ? 'Fortsätt ▶' : 'Starta! ▶'}</button>
+      <div class="medd fel" id="etFel"></div>
+      <div id="etTopp"></div>`;
+    el('start').scrollTop = 0;
+    el('etStarta').onclick = () => starta(t);
+    ritaTopp('etTopp', t.topp);
+    foljTopp(t.kod, 'etTopp');
+  }
+
+  /* ---------- topplista ---------- */
+  function ritaTopp(id, lb) {
+    const box = el(id); if (!box) return;
+    const m = ['🥇', '🥈', '🥉'], jag = lb.topp.find(x => x.jag);
+    box.innerHTML = `<h3>🏆 Topplista · ${esc(lb.kod)}${lb.oppen ? '' : ' · stängd'}</h3>` + (!lb.topp.length ? '<div class="liten">Ingen har spelat klart ännu.</div>'
+      : (jag ? `<div>Du ligger på plats <b>${jag.plats}</b> av ${lb.spelare}.</div>` : '') +
+        '<table class="topp"><tr><th>#</th><th>Namn</th><th>Poäng</th><th>Tid</th></tr>' +
+        lb.topp.map(x => `<tr class="${x.jag ? 'jag' : ''}"><td>${m[x.plats - 1] || x.plats}</td><td>${esc(x.namn)}</td><td>${x.poang} av ${lb.max}</td><td>${tidText(x.tid)}</td></tr>`).join('') + '</table>');
+  }
+  function stoppaTopp() { clearTimeout(toppTimer); visasTopp++; }
+  /** Uppdaterar topplistan var åttonde sekund i högst 20 minuter, så länge den syns */
+  function foljTopp(kod, id) {
+    stoppaTopp();
+    const mitt = visasTopp, start = Date.now();
+    const las = async () => {
+      if (mitt !== visasTopp || !el(id)) return;
+      if (!document.hidden) { try { const lb = await server('elevTopplista', kod, minId); if (mitt === visasTopp) ritaTopp(id, lb); } catch (e) {} }
+      if (mitt === visasTopp && Date.now() - start < 20 * 60000) toppTimer = setTimeout(las, 7000 + Math.random() * 2000);
+    };
+    toppTimer = setTimeout(las, 1000 + Math.random() * 2000);
+  }
+
+  /* ---------- spelet ---------- */
+  /** t = tävlingen. hel = hela tävlingen när t bara innehåller de missade frågorna (Öva på missade) */
+  function starta(t, hel) {
+    const register = new Map(alla().map(p => [nyckel(p), p]));
+    const platser = t.fragor.map(f => register.get(platsFor(f)));
+    if (platser.some(p => !p)) { el('etFel').textContent = 'Någon plats i tävlingen finns inte längre. Skapa en ny tävling.'; return; }
+    stoppaTopp();
+    const fore = t.redan ? null : sparat(t.kod);
+    T = { t, hel: hel || t, platser, i: 0, tid: 0, svar: [], vyer: {}, start: 0, klar: true, oga: 0, forsok: 0, bort: '' };
+    if (fore && Array.isArray(fore.svar) && fore.svar.length <= platser.length) {
+      T.svar = fore.svar.map(Number); T.i = T.svar.length; T.tid = Number(fore.tid) || 0;
+      T.forsok = Number(fore.forsok) || 0; T.bort = fore.bort || ''; /* ett förbrukat försök kommer inte tillbaka av att man laddar om */
+    }
+    T.timer = setInterval(tick, 200);
+    if (T.i >= platser.length) { slut(); return; }
+    etVisa('etSpel');
+    fraga();
+  }
+
+  const summa = g => g.svar.reduce((s, p) => s + p, 0);
+  const gangen = () => T.tid + (T.start ? Date.now() - T.start : 0);
+  function sparaLage() { if (T && !T.t.redan) lagra('kq_elev_' + T.t.kod, JSON.stringify({ i: T.i, svar: T.svar, tid: gangen(), forsok: T.forsok, bort: T.bort })); }
+  function tick() {
+    if (!T) return;
+    el('etKlocka').textContent = (T.start ? '⏱ ' : '⏸ ') + tidText(Math.floor(gangen() / 1000)).replace(/,0/, '');
+    if (T.start && Date.now() - (T.sparad || 0) > 1000) { T.sparad = Date.now(); sparaLage(); }
+  }
+  function meddela(text, klass) { const m = el('etMedd'); m.textContent = text; m.className = 'medd ' + (klass || ''); }
+
+  /** Väntar tills bakgrundskartan är färdigritad (högst 5 sekunder), så att ingen förlorar tid på långsamt nät */
+  function vantaKarta() {
+    return new Promise(ok => {
+      const t0 = Date.now();
+      const kolla = () => {
+        let antal = 0, klar = true;
+        karta.eachLayer(l => {
+          if (l.getMaplibreMap) { antal++; const m = l.getMaplibreMap(); if (!m || !m.loaded()) klar = false; }
+          else if (l instanceof L.GridLayer) { antal++; if (l.isLoading()) klar = false; }
+        });
+        if ((antal && klar) || Date.now() - t0 > 5000) ok(); else setTimeout(kolla, 100);
+      };
+      setTimeout(kolla, 350);
+    });
+  }
+
+  /** Samma utsnitt för alla spelare: stadens (eller områdets) fasta zoomlägen, oberoende av egna inställningar */
+  function hittaVy(p) {
+    if (!T.vyer[p.stad]) T.vyer[p.stad] = stadsvyer(ALLA.filter(x => x.stad === p.stad && harOmrade(x, T.t.omraden[p.stad] || '')));
+    return utsnitt(T.vyer[p.stad], p, 1);
+  }
+
+  async function fraga() {
+    const q = T.platser[T.i], f = T.t.fragor[T.i], niva = T.t.niva, denna = ++T.oga, spel = T;
+    rensaKarta();
+    Object.assign(T, { q, klar: true, form: null, nal: null, start: 0 });
+    el('etProgress').textContent = `Fråga ${T.i + 1} av ${T.platser.length}` + (new Set(T.t.fragor.map(x => x.s)).size > 1 ? ' · 📍 ' + q.stad : '') + ` · ${summa(T)} p`;
+    meddela('', '');
+    ['etAlt', 'etText', 'etSvaraKarta', 'etNasta'].forEach(x => el(x).classList.add('dold'));
+    el('etFraga').textContent = 'Nästa fråga laddas…';
+    el('etSloja').classList.remove('dold');
+    karta.invalidateSize(false);
+    if (niva === 'hitta') karta.fitBounds(hittaVy(q), Object.assign({ animate: false }, padd()));
+    else karta.fitBounds(q.g.k === 'N' ? q.mitt.toBounds(600) : q.bounds, Object.assign({ maxZoom: 14, animate: false }, padd()));
+    await vantaKarta();
+    if (T !== spel || denna !== T.oga) return;
+
+    if (niva === 'hitta') {
+      el('etFraga').innerHTML = `Var ligger <b>${esc(q.namn)}</b>?<div class="liten">${esc(TYPNAMN[q.typ])} – tryck på kartan och sedan på knappen</div>`;
+      const b = el('etSvaraKarta'); b.classList.remove('dold'); b.disabled = true; b.textContent = 'Tryck på kartan först';
+    } else {
+      T.form = ritaForm(q, GUL);
+      el('etFraga').textContent = FRAGOR[q.typ];
+      if (niva === 'svar') {
+        el('etText').classList.remove('dold');
+        const inp = el('etSvar'); inp.value = ''; inp.disabled = false; el('etSvaraText').disabled = false;
+        setTimeout(() => inp.focus(), 60);
+      } else {
+        const box = el('etAlt'); box.innerHTML = ''; box.classList.remove('dold');
+        f.a.forEach(namn => {
+          const b = document.createElement('button');
+          b.className = 'alt'; b.textContent = namn;
+          if (namn === T.bort) { b.disabled = true; b.classList.add('fel'); }
+          b.onclick = () => {
+            if (T.klar) return;
+            const ok = namn === q.namn;
+            b.classList.add(ok ? 'ratt' : 'fel');
+            if (!ok && merForsok()) { b.disabled = true; T.bort = namn; nyttForsok('Inte riktigt – försök igen!'); return; }
+            [...box.children].forEach(x => { x.disabled = true; if (!ok && x.textContent === q.namn) x.classList.add('facit'); });
+            besvarad(ok, `Rätt svar: ${q.namn}`);
+          };
+          box.appendChild(b);
+        });
+      }
+    }
+    if (T.forsok) meddela('Andra försöket.' + (niva === 'svar' ? ` Tips: börjar på ”${q.namn.charAt(0)}”` : ''), 'fel');
+    el('etSloja').classList.add('dold');
+    T.klar = false;
+    T.start = Date.now(); /* klockan går först nu */
+  }
+
+  const merForsok = () => T.forsok + 1 < (T.t.p || 1);
+  /** Fel på första försöket: klockan går vidare och man får försöka igen */
+  function nyttForsok(text) {
+    T.forsok++; T.felTid = Date.now();
+    meddela(text, 'fel');
+    sparaLage();
+    if (T.form) { /* blinka rött, som i träningsläget */
+      const form = T.form, spel = T;
+      farga(form, ROD);
+      setTimeout(() => { if (T === spel && T.form === form && !T.klar) farga(form, GUL); }, 700);
+    }
+  }
+  function svaraText() {
+    if (!T || T.klar || T.t.niva !== 'svar' || Date.now() - (T.felTid || 0) < 400) return;
+    const s = el('etSvar').value;
+    if (!s.trim()) return;
+    const m = matcha(s, T.q);
+    if (!m.ok && merForsok()) { nyttForsok(`Inte riktigt – försök igen! Tips: börjar på ”${T.q.namn.charAt(0)}”`); el('etSvar').focus(); el('etSvar').select(); return; }
+    el('etSvar').disabled = true; el('etSvaraText').disabled = true;
+    besvarad(m.ok, m.ok ? (m.exakt ? '' : ` (stavas: ${T.q.namn})`) : `Rätt svar: ${T.q.namn}`);
+  }
+  function kartTryck(e) {
+    if (!T || T.klar || T.t.niva !== 'hitta') return;
+    if (T.nal) T.nal.setLatLng(e.latlng);
+    else T.nal = L.circleMarker(e.latlng, { radius: 10, color: '#1d2433', weight: 3, fillColor: GUL, fillOpacity: 1, interactive: false }).addTo(formLager);
+    const b = el('etSvaraKarta'); b.disabled = false; b.textContent = 'Svara här ✔';
+  }
+  function svaraKarta() {
+    if (!T || T.klar || !T.nal) return;
+    const d = avstand(T.q, T.nal.getLatLng()), ok = d <= grans(T.q);
+    T.nal.setStyle({ fillColor: ok ? GRON : ROD });
+    if (!ok && merForsok()) {
+      T.nal = null; /* den röda markeringen ligger kvar, nästa tryck sätter en ny */
+      el('etSvaraKarta').disabled = true; el('etSvaraKarta').textContent = 'Tryck på kartan igen';
+      nyttForsok(`Inte där – du var ${fmt(d)} fel. Försök igen!`);
+      return;
+    }
+    el('etSvaraKarta').classList.add('dold');
+    besvarad(ok, `Du var ${fmt(d)} fel. Här ligger ${T.q.namn}.`);
+    if (!ok) karta.fitBounds(L.latLngBounds(T.q.bounds.getSouthWest(), T.q.bounds.getNorthEast()).extend(T.nal.getLatLng()), Object.assign({ maxZoom: 14 }, padd()));
+  }
+
+  /** Frågan är klar. text = tillägg efter Rätt!, eller hela texten om det blev fel */
+  function besvarad(ok, text) {
+    const poang = ok ? (T.t.p || 1) - T.forsok : 0;
+    T.tid = gangen(); T.start = 0; T.klar = true; T.klarTid = Date.now();
+    T.svar.push(poang); T.forsok = 0; T.bort = '';
+    if (T.form) farga(T.form, ok ? GRON : ROD); else T.form = ritaForm(T.q, ok ? GRON : ROD);
+    visaEtikett(T.q, ok ? 'ratt' : 'fel');
+    meddela(ok ? `Rätt! +${poang} poäng${text.startsWith(' (') ? text : ''}` : text, ok ? 'ok' : 'fel');
+    T.i++;
+    sparaLage();
+    const n = el('etNasta');
+    n.textContent = T.i < T.platser.length ? 'Nästa fråga →' : 'Se resultat →';
+    n.classList.remove('dold');
+  }
+  function nastaFraga() {
+    if (!T || !T.klar || el('etNasta').classList.contains('dold') || Date.now() - (T.klarTid || 0) < 300) return;
+    if (T.i >= T.platser.length) slut(); else fraga();
+  }
+
+  /* ---------- slut ---------- */
+  function slut() {
+    const g = T, per = g.t.p || 1, max = g.platser.length * per, poang = summa(g);
+    clearInterval(g.timer); T = null;
+    rensaKarta();
+    etVisa('etSlut');
+    el('etSloja').classList.add('dold');
+    el('etSlutpoang').textContent = `${poang} av ${max} poäng`;
+    el('etSlutfel').innerHTML = ''; el('etSluttopp').innerHTML = '';
+    const tid = 'Tid: ' + tidText(Math.round(g.tid / 100) / 10);
+    const missNr = g.platser.map((p, i) => i).filter(i => g.svar[i] < per);
+    el('etMissRubrik').textContent = missNr.length ? 'Missade – tryck för att se på kartan' : (per > 1 ? 'Alla rätt på första försöket! 🎉' : 'Alla rätt! 🎉');
+    const box = el('etMiss'); box.innerHTML = '';
+    missNr.forEach(i => {
+      const p = g.platser[i];
+      const d = document.createElement('div');
+      d.className = 'studerapost'; d.textContent = p.namn + (g.svar[i] ? ' (rätt på andra försöket)' : '');
+      d.onclick = () => { markeraPost(box, d); visaEnPlats(p); };
+      box.appendChild(d);
+    });
+    const hel = Object.assign({}, g.hel, { redan: true });
+    el('etIgen').onclick = () => { stoppaTopp(); starta(hel); };
+    el('etOva').onclick = () => { stoppaTopp(); starta(Object.assign({}, hel, { fragor: missNr.map(i => g.t.fragor[i]) }), hel); };
+    el('etOva').classList.toggle('dold', !missNr.length);
+    const oppnaKnappar = pa => { el('etIgen').disabled = el('etOva').disabled = !pa; };
+    oppnaKnappar(g.t.redan);
+    if (g.t.redan) {
+      el('etSlutinfo').textContent = tid + '. Träningsrunda, räknas inte på topplistan.';
+      foljTopp(g.t.kod, 'etSluttopp');
+      return;
+    }
+    const skicka = async () => {
+      el('etSlutinfo').textContent = tid + '. Skickar resultatet…';
+      el('etSlutfel').innerHTML = '';
+      try {
+        const r = await server('elevLamna', g.t.kod, minId, g.t.namn, poang, g.tid);
+        lagra('kq_elev_' + g.t.kod, null);
+        el('etSlutinfo').textContent = tid + (r.raknad ? '. Resultatet är sparat.' : '. Ditt första resultat finns på topplistan.');
+        oppnaKnappar(true);
+        if (el('etSlut').classList.contains('dold')) return;
+        ritaTopp('etSluttopp', r.topp);
+        foljTopp(g.t.kod, 'etSluttopp');
+      } catch (e) {
+        el('etSlutinfo').textContent = tid;
+        el('etSlutfel').innerHTML = `<div class="medd fel">Resultatet kunde inte skickas: ${esc(felText(e))}</div><button class="knapp bred">Försök skicka igen</button>`;
+        el('etSlutfel').querySelector('button').onclick = skicka;
+      }
+    };
+    skicka();
+  }
+
+  /* ---------- koppla ihop ---------- */
+  el('etSvaraText').onclick = svaraText;
+  el('etSvaraKarta').onclick = svaraKarta;
+  el('etNasta').onclick = nastaFraga;
+  el('etTillStart').onclick = tillbaka;
+  el('etAvbryt').onclick = () => {
+    if (!T) return;
+    if (T.t.redan || confirm('Vill du avbryta? Du kan fortsätta senare med samma kod på den här enheten.')) { sparaLage(); tillbaka(); }
+  };
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || !T || el('etSpel').classList.contains('dold')) return;
+    if (document.activeElement && document.activeElement.tagName === 'BUTTON') return;
+    e.preventDefault();
+    if (T.klar) nastaFraga(); else if (T.t.niva === 'svar') svaraText(); else svaraKarta();
+  });
+
+  /* Vänta tills träningssidan har läst in kartan och platserna */
+  const vanta = setInterval(() => {
+    if (!karta || !ALLA.length || el('startinnehall').classList.contains('dold')) return;
+    clearInterval(vanta);
+    karta.on('click', kartTryck);
+    byggStart();
+  }, 150);
+})();
+
+init();
 </script>
 </body>
 </html>
