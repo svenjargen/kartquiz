@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Kartquiz</title>
 <!--
-  KARTQUIZ v17 – träningssidan och elevtävlingarna på GitHub Pages.
+  KARTQUIZ v19.1 – träningssidan och elevtävlingarna på GitHub Pages.
   Platserna, gatunätet och elevtävlingarna finns i ett kalkylark och hämtas via filen Api.gs i Apps Script.
   Inga namn eller resultat sparas i den här filen eller på GitHub.
   Kartbiblioteken laddas av skriptet (laddaLeaflet, laddaMaplibre), med reservadress om en tjänst inte svarar.
@@ -121,7 +121,7 @@
 <!-- START -->
 <div id="start" class="panel mitt">
   <h1>🗺️ Kartquiz</h1>
-  <div class="liten">Lär dig gator, torg, kända platser och stadsdelar · v17</div>
+  <div class="liten">Lär dig gator, torg, kända platser och stadsdelar · v19.1</div>
   <div id="laddar" class="rad">Laddar platser…</div>
   <div id="startinnehall" class="dold">
     <div class="rad tva">
@@ -2202,6 +2202,138 @@ function matcha(svar, p) {
 })();
 
 init();
+</script>
+<!-- KARTQUIZ – BESKRIVNINGAR I STUDERA KARTAN (v19.1).
+     Kopplas på träningssidan (Index.html) av funktionen traningssida_ i Kod.gs. Samma kod ligger i index.html på GitHub.
+     Texterna kommer från kolumn M i fliken Platser. Allt som hör hit börjar med bk. -->
+<style>
+  #bkBubbla{position:fixed;z-index:3000;max-width:320px;background:#fff;border-radius:9px;padding:9px 12px;
+    box-shadow:0 3px 16px rgba(0,0,0,.3);font-size:.92rem;line-height:1.4;pointer-events:none}
+  #bkBubbla b,#bkRuta b{display:block;font-size:1rem;margin-bottom:3px}
+  #bkRuta{position:absolute;z-index:850;left:12px;right:12px;bottom:28px;max-width:620px;max-height:45%;margin:0 auto;overflow:auto;
+    background:#fff;border-radius:12px;padding:12px 46px 12px 16px;box-shadow:0 4px 20px rgba(0,0,0,.3);font-size:1rem;line-height:1.45;cursor:default}
+  @media (max-width:800px){ #bkRuta{bottom:44px} }
+  #bkStang{position:absolute;top:4px;right:4px;width:38px;height:38px;border:0;background:none;font-size:1.3rem;color:#5f6b7a;cursor:pointer}
+</style>
+<script>
+(function () {
+  const GLANS = '#E8500A';
+  const bubbla = document.createElement('div'), ruta = document.createElement('div');
+  bubbla.id = 'bkBubbla'; bubbla.className = 'dold';
+  ruta.id = 'bkRuta'; ruta.className = 'dold';
+  document.body.appendChild(bubbla);
+  let glans = null, pekare = 'mouse';
+
+  // På pekskärm skickar webbläsaren även låtsade mushändelser. Rutan vid muspekaren visas därför bara för riktig mus.
+  ['pointerdown', 'pointermove'].forEach(h => document.addEventListener(h, e => {
+    pekare = e.pointerType || 'mouse';
+    if (pekare === 'touch') doljHovring();
+  }, true));
+
+  const iStudera = () => !el('studera').classList.contains('dold');
+  const innehall = p => '<b>' + esc(p.namn) + '</b>' + esc(p.besk);
+
+  /* ---------- rutan vid muspekaren ---------- */
+  function visaBubbla(p, x, y) {
+    if (!p.besk) { bubbla.classList.add('dold'); return; }
+    bubbla.innerHTML = innehall(p);
+    bubbla.classList.remove('dold');
+    const b = bubbla.offsetWidth, h = bubbla.offsetHeight;
+    if (x + 18 + b > window.innerWidth - 8) x = Math.max(8, x - 18 - b); else x += 18;
+    bubbla.style.left = x + 'px';
+    bubbla.style.top = Math.max(8, Math.min(window.innerHeight - h - 8, y + 14)) + 'px';
+  }
+  function lysUpp(p) {
+    if (glans) glans.remove();
+    glans = null;
+    if (!p) return;
+    const g = p.g, lager = [];
+    if (g.k === 'L') {
+      g.d.forEach(s => lager.push(L.polyline(s, { color: '#1d2433', weight: 17, opacity: .45, interactive: false })));
+      g.d.forEach(s => lager.push(L.polyline(s, { color: GLANS, weight: 10, interactive: false })));
+    } else if (g.k === 'P') lager.push(L.polygon(g.d.map(r => [r]), { color: GLANS, weight: 6, fillColor: GLANS, fillOpacity: .5, interactive: false }));
+    else lager.push(L.circleMarker(g.d, { radius: 20, color: '#1d2433', weight: 3, fillColor: GLANS, fillOpacity: 1, interactive: false }));
+    if (g.k === 'N' || p.bounds.getNorthEast().distanceTo(p.bounds.getSouthWest()) < 150) {
+      lager.push(L.circleMarker(p.mitt, { radius: 34, color: GLANS, weight: 6, fill: false, interactive: false }));
+    }
+    glans = L.layerGroup(lager).addTo(karta);
+  }
+  function doljHovring() { bubbla.classList.add('dold'); if (glans) lysUpp(null); }
+
+  /* ---------- rutan längst ner på kartan ---------- */
+  function doljRuta() { ruta.classList.add('dold'); }
+  function visaRuta(p) {
+    if (!ruta.parentNode) {
+      el('karta').appendChild(ruta);
+      L.DomEvent.disableClickPropagation(ruta);
+      L.DomEvent.disableScrollPropagation(ruta);
+    }
+    ruta.innerHTML = innehall(p) + '<button id="bkStang" type="button" aria-label="Stäng">✕</button>';
+    ruta.classList.remove('dold');
+    ruta.scrollTop = 0;
+    el('bkStang').onclick = doljRuta;
+  }
+
+  /* ---------- listan till vänster ---------- */
+  const lista = el('studeralista');
+  const platsFor = e => {
+    const post = e.target.closest && e.target.closest('.studerapost');
+    return post ? ALLA.find(p => String(p.rad) === post.dataset.rad) : null;
+  };
+  let senast = null, vald = null; // vald = platsen man har klickat på, den ska förbli gul
+  lista.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch') return;
+    const p = platsFor(e);
+    if (p !== senast) { senast = p; lysUpp(p === vald ? null : p); }
+    if (p && (p !== vald || ruta.classList.contains('dold'))) visaBubbla(p, e.clientX, e.clientY); else bubbla.classList.add('dold');
+  });
+  lista.addEventListener('pointerleave', () => { senast = null; doljHovring(); });
+  lista.addEventListener('scroll', () => { senast = null; doljHovring(); });
+  el('studera').addEventListener('scroll', () => { senast = null; doljHovring(); });
+
+  /* ---------- kopplas på sidans egna funktioner ---------- */
+  const visaForr = visa, enForr = visaEnPlats, allaForr = visaAllaStudera, ritaForr = ritaForm;
+
+  visa = function (id) { vald = null; doljHovring(); doljRuta(); visaForr(id); };
+
+  visaEnPlats = function (p) {
+    senast = null;
+    doljHovring();
+    enForr(p);
+    doljRuta();
+    if (iStudera()) vald = p;
+    if (!iStudera() || !p.besk) return;
+    visaRuta(p);
+    // Zooma så att platsen inte hamnar bakom rutan
+    const kant = window.innerWidth > 800 ? 50 : 25, hojd = karta.getSize().y;
+    const ner = Math.min(ruta.offsetHeight + 28 + kant, hojd * 0.6);
+    karta.fitBounds(p.g.k === 'N' ? p.mitt.toBounds(600) : p.bounds,
+      { maxZoom: zoomGrans(), paddingTopLeft: [kant, kant], paddingBottomRight: [kant, ner] });
+  };
+
+  visaAllaStudera = function () {
+    vald = null;
+    doljHovring();
+    doljRuta();
+    // Medan "Visa alla" ritas får varje plats med beskrivning rutan i stället för den vanliga namnskylten
+    ritaForm = function (p, farg, interaktiv) {
+      const f = ritaForr(p, farg, interaktiv);
+      if (interaktiv && p.besk) {
+        f.bindTooltip = () => f;
+        f.on('mouseover mousemove', e => {
+          if (pekare !== 'touch') visaBubbla(p, e.originalEvent.clientX, e.originalEvent.clientY);
+        });
+        f.on('mouseout', () => bubbla.classList.add('dold'));
+      }
+      return f;
+    };
+    try { allaForr(); } finally { ritaForm = ritaForr; }
+  };
+
+  // Versionen i startrutan
+  const v = document.querySelector('#start .liten');
+  if (v) v.textContent = v.textContent.replace(/v\d+(\.\d+)*/, 'v19.1');
+})();
 </script>
 </body>
 </html>
